@@ -18,7 +18,7 @@ Outputs (output/analysis/, aggregate values only):
 import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.clinical_utility import subgroup_flag_rates
 from lib.paths import OUTPUT_DIR
 from lib.prediction_sources import load_admission_early_deaths

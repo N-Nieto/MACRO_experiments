@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.learning_curve import summarize_learning_curve
 from lib.paths import OUTPUT_DIR
 from lib.utils import ensure_dir

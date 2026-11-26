@@ -12,7 +12,7 @@ Output: output/figures/fig6/fig6a.png
 import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.figure_panels import decision_curve
 from lib.figures import require, save
 from lib.plot_style import use_style

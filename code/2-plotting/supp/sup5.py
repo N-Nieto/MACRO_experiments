@@ -12,7 +12,7 @@ Output: output/figures/sup5/sup5.png
 import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.figure_panels import shap_clustering
 from lib.figures import save
 

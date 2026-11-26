@@ -10,7 +10,7 @@ Output: output/figures/sup2/sup2a.png
 import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.data_load_utils import load_CULPRIT_data
 from lib.experiment_config import get_model_data
 from lib.figure_panels import missing_per_patient

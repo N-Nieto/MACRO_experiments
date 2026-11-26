@@ -1,6 +1,6 @@
 """
 Panels drawn the same way for several models (one figure script per panel in
-code/2-plotting calls one of these and saves the figure with lib.figures.save).
+code/2-plotting/fig<N>/ and supp/ calls one of these and saves the figure with lib.figures.save).
 Every function returns the matplotlib figure.
 """
 

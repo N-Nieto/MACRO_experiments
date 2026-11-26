@@ -10,7 +10,7 @@ Output: output/figures/sup12/sup12b.png
 import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.figure_panels import precision_recall
 from lib.figures import save
 from lib.plot_style import use_style

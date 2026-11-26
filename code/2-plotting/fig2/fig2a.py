@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from sklearn.metrics import auc
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.figures import PANEL, fold_roc, model_label, read_table, save
 from lib.plot_style import MODEL_COLORS, REFERENCE, clean_axes, use_style
 from lib.prediction_sources import load_predictions

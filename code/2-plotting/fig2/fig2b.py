@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.experiment_config import RANDOM_STATE
 from lib.figures import PANEL, removal_results, require, save
 from lib.paths import OUTPUT_DIR

@@ -1,7 +1,7 @@
 """
 CULPRIT-SHOCK and eICU cohorts as the models see them, and the panels that
 compare their feature distributions. Used by 0-preprocessing/compare_culprit_eicu.py
-(tables) and 2-plotting/sup6.py, sup7.py (Supplementary Figures 6 and 7).
+(tables) and 2-plotting/supp/sup6.py, sup7.py (Supplementary Figures 6 and 7).
 
 Admission features: all patients of both cohorts. 24 h features: patients
 alive after 24 h (cohort of the Full model). eICU values after the same

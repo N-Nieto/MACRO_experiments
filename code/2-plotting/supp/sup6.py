@@ -11,7 +11,7 @@ Output: output/figures/sup6/sup6.png
 import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.cohort_plots import cohort_figure, load_cohorts
 from lib.figures import save
 

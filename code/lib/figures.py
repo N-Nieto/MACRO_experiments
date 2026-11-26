@@ -1,5 +1,5 @@
 """
-Helpers of the figure scripts (code/2-plotting/fig*.py and sup*.py): output
+Helpers of the figure scripts (code/2-plotting/fig<N>/ and supp/): output
 paths, labels and loaders of the saved results. The figure scripts train no
 model; they read the outputs of run_rev2.sh (make_figures.sh runs them all).
 

@@ -11,7 +11,7 @@ Output: output/figures/sup9/sup9a.png
 import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.figure_panels import eicu_operating_points_roc
 from lib.figures import require, save
 from lib.plot_style import use_style

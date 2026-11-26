@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.clinical_utility import subgroup_flag_rates
 from lib.figures import PANEL, save
 from lib.plot_style import SERIES, TEXT_SECONDARY, clean_axes, use_style

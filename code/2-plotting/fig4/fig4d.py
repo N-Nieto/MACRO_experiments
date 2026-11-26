@@ -12,7 +12,7 @@ Output: output/figures/fig4/fig4d.png
 import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.figure_panels import shap_beeswarm
 from lib.figures import save
 
