@@ -3,8 +3,16 @@
 # models and scores, eICU validation, SHAP, learning curves, final models,
 # permutation tests, the analyses that use their outputs and the figures.
 #
-#   bash run_rev2.sh                  full run    -> output/rev2/
-#   MACRO_QUICK=1 bash run_rev2.sh    quick run   -> output_quick/rev2/
+#   bash run_rev2.sh                  full run, both models -> output/rev2/
+#   bash run_rev2.sh Full             only the Full model (or: Admission), see below
+#   MACRO_QUICK=1 bash run_rev2.sh    quick run              -> output_quick/rev2/
+#
+# With a model name, only the steps of that model are run (feature importance,
+# experiment, missingness-only baseline, SHAP, eICU validation, learning curve,
+# final model, permutation test), followed by the CULPRIT-SHOCK vs eICU tables,
+# the analyses of step 8 and the figures, which use the saved results of both
+# models. The eICU extraction, unit checks and the risk scores are not rerun.
+# The other model's results in the output folder are kept as they are.
 #
 # The output folder is lib/paths.OUTPUT_DIR; the data folder is lib/paths.DATA_DIR
 # (set MACRO_DATA_DIR to use another one). Each step writes its log to
@@ -16,20 +24,38 @@ cd "$(dirname "$0")"
 # No plot windows: figures shown with plt.show() must not block the run
 export MPLBACKEND=Agg
 
+MODEL="${1:-all}"
+case "$MODEL" in
+    all) unset MACRO_MODEL ;;
+    # Read by the scripts that loop over both models (lib.experiment_config.selected_models)
+    Admission | Full) export MACRO_MODEL="$MODEL" ;;
+    *) echo "usage: bash run_rev2.sh [Admission|Full]"; exit 2 ;;
+esac
+# True for the steps of the given model (all steps for a full run)
+model_step() { [ "$MODEL" = all ] || [ "$MODEL" = "$1" ]; }
+
 PY=(uv run --frozen python)
 OUT=$("${PY[@]}" -c "import sys; sys.path.insert(0, 'code'); from lib.paths import OUTPUT_DIR; print(OUTPUT_DIR)")
 LOGS="$OUT/logs"
 mkdir -p "$OUT" "$LOGS"
 
-# Run information (code version, settings) for this output folder
+# Run information (code version, settings) for this output folder; a run of
+# one model is appended to the information of the earlier runs
 {
     echo "started: $(date '+%F %T')"
+    echo "models: $MODEL"
     echo "MACRO_QUICK=${MACRO_QUICK:-0}"
     echo "MACRO_DATA_DIR=${MACRO_DATA_DIR:-<default, lib/paths.py>}"
     echo "commit: $(git rev-parse HEAD 2>/dev/null || echo unknown)"
     echo "uncommitted changes:"
     git status --short 2>/dev/null || true
-} > "$OUT/run_info.txt"
+} > "$OUT/run_info.new"
+if [ "$MODEL" = all ]; then
+    mv "$OUT/run_info.new" "$OUT/run_info.txt"
+else
+    { echo; cat "$OUT/run_info.new"; } >> "$OUT/run_info.txt"
+    rm "$OUT/run_info.new"
+fi
 
 run() {
     local script="$1"
@@ -44,47 +70,77 @@ run() {
     echo "    done in $(( (SECONDS - start) / 60 )) min"
 }
 
-echo "Output folder: $OUT"
+echo "Output folder: $OUT (models: $MODEL)"
 
 # 0. Tests
 echo "[$(date '+%F %T')] tests"
 uv run --frozen pytest -q > "$LOGS/tests.log" 2>&1 || { echo "FAILED: tests (log: $LOGS/tests.log)"; tail -n 20 "$LOGS/tests.log"; exit 1; }
 
 # 1. Preprocessing: eICU cohort, data checks, BOS,MA2 score
-run code/0-preprocessing/eICU_extract_CS_patients.py
-run code/0-preprocessing/check_lab_units.py
+if [ "$MODEL" = all ]; then
+    run code/0-preprocessing/eICU_extract_CS_patients.py
+    run code/0-preprocessing/check_lab_units.py
+fi
 run code/0-preprocessing/compare_culprit_eicu.py
-run code/0-preprocessing/BOSMA_score_experiment.py
+if [ "$MODEL" = all ]; then
+    run code/0-preprocessing/BOSMA_score_experiment.py
+fi
 
 # 2. CULPRIT-SHOCK: feature importance on the whole data (order of the feature
 #    removal in the missing-values scenarios), models (repeated nested CV),
 #    scores, missingness-only baseline
 run code/1-model_training/shap_analysis/feature_importance.py
-run code/1-model_training/Admission_model/Admission_model_experiment.py
-run code/1-model_training/Full_model/Full_model_experiment.py
-run code/1-model_training/scores/score_main_script_experiment.py
+if model_step Admission; then
+    run code/1-model_training/Admission_model/Admission_model_experiment.py
+fi
+if model_step Full; then
+    run code/1-model_training/Full_model/Full_model_experiment.py
+fi
+if [ "$MODEL" = all ]; then
+    run code/1-model_training/scores/score_main_script_experiment.py
+fi
 run code/1-model_training/missing_value_analysis/missing_values_baseline_model.py
 
 # 3. SHAP values from the outer-fold models of step 2
-run code/1-model_training/shap_analysis/Admission_shap_values.py
-run code/1-model_training/shap_analysis/Full_shapy_values.py
+if model_step Admission; then
+    run code/1-model_training/shap_analysis/Admission_shap_values.py
+fi
+if model_step Full; then
+    run code/1-model_training/shap_analysis/Full_shapy_values.py
+fi
 
 # 4. eICU validation (all outcome labels) and BOS,MA2
-run code/1-model_training/Admission_model/Admission_model_on_eicu.py
-run code/1-model_training/Full_model/Full_model_on_eicu.py
-run code/1-model_training/scores/BOSMAN_score_predictions.py
-run code/1-model_training/shap_analysis/Admission_shap_on_eicu.py
+if model_step Admission; then
+    run code/1-model_training/Admission_model/Admission_model_on_eicu.py
+fi
+if model_step Full; then
+    run code/1-model_training/Full_model/Full_model_on_eicu.py
+fi
+if [ "$MODEL" = all ]; then
+    run code/1-model_training/scores/BOSMAN_score_predictions.py
+fi
+if model_step Admission; then
+    run code/1-model_training/shap_analysis/Admission_shap_on_eicu.py
+fi
 
 # 5. Learning curves (Reviewer 3, comment 6)
-run code/1-model_training/Admission_model/Admission_learning_curve.py
-run code/1-model_training/Full_model/Full_learning_curve.py
+if model_step Admission; then
+    run code/1-model_training/Admission_model/Admission_learning_curve.py
+fi
+if model_step Full; then
+    run code/1-model_training/Full_model/Full_learning_curve.py
+fi
 
 # 6. Final models for the web service (hyperparameters from step 2)
 run code/1-model_training/train_final_models.py
 
 # 7. Permutation tests (the longest step)
-run code/1-model_training/Admission_model/Admission_model_permutation_test.py
-run code/1-model_training/Full_model/Full_model_experiment_permutation_test.py
+if model_step Admission; then
+    run code/1-model_training/Admission_model/Admission_model_permutation_test.py
+fi
+if model_step Full; then
+    run code/1-model_training/Full_model/Full_model_experiment_permutation_test.py
+fi
 
 # 8. Tables from the saved predictions (output/analysis/): bootstrap CIs and
 #    permutation p-values, learning curves, eICU operating points and net
