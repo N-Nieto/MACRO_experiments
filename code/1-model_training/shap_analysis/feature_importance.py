@@ -36,6 +36,7 @@ from lib.experiment_config import (
     RANDOM_STATE,
     get_model_data,
     get_params_optuna,
+    selected_models,
 )
 from lib.experiment_definitions import FEATURE_IMPORTANCE_DIR, removal_order
 from lib.feature_names import feature_label
@@ -47,7 +48,8 @@ ensure_dir(FEATURE_IMPORTANCE_DIR)
 patient_info = load_CULPRIT_data(CULPRIT_DIR)
 
 # %%
-for model_name in ["Admission", "Full"]:
+# Both models, or the one in MACRO_MODEL (run_rev2.sh <model>)
+for model_name in selected_models():
     X, Y, _ = get_model_data(patient_info, model_name)
     params_optuna = get_params_optuna(model_name)
     # Same folds as the first repetition of the main experiment

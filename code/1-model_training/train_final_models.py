@@ -21,7 +21,7 @@ from xgboost import XGBClassifier
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from lib.data_load_utils import load_CULPRIT_data
-from lib.experiment_config import RANDOM_STATE, get_model_data
+from lib.experiment_config import RANDOM_STATE, get_model_data, selected_models
 from lib.paths import CULPRIT_DIR, OUTPUT_DIR
 from lib.utils import ensure_dir
 
@@ -32,7 +32,8 @@ ensure_dir(save_dir)
 patient_info = load_CULPRIT_data(CULPRIT_DIR)
 
 # %%
-for model_name in ["Admission", "Full"]:
+# Both models, or the one in MACRO_MODEL (run_rev2.sh <model>)
+for model_name in selected_models():
     # Hyperparameters chosen in the outer folds (non-shuffled labels)
     estimators = pd.read_csv(
         OUTPUT_DIR / f"{model_name}_model" / f"Best_{model_name}_model_parameters.csv"

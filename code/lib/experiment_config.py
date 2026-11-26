@@ -83,6 +83,21 @@ def model_cohort(patient_info: pd.DataFrame, model_name: str) -> pd.DataFrame:
     return patient_info
 
 
+def selected_models() -> list[str]:
+    """
+    Models run by the scripts that loop over both models (feature importance,
+    missingness-only baseline, final models): both, or only the one given in
+    the environment variable MACRO_MODEL ("Admission" or "Full"; set by
+    run_rev2.sh when it is run for one model).
+    """
+    name = os.environ.get("MACRO_MODEL", "")
+    if not name:
+        return list(FEATURE_SET)
+    if name not in FEATURE_SET:
+        raise SystemExit(f"MACRO_MODEL={name!r}: use one of {list(FEATURE_SET)}")
+    return [name]
+
+
 def filter_features(X: pd.DataFrame) -> pd.DataFrame:
     """
     Features kept for a model: at most MAX_MISSING missing values and a

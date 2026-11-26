@@ -25,6 +25,7 @@ from lib.experiment_config import (
     RANDOM_STATE,
     get_model_data,
     get_params_optuna,
+    selected_models,
 )
 from lib.ml_utils import compute_results, get_inner_loop_optuna, results_to_df
 from lib.paths import CULPRIT_DIR, MISSING_VALUES_DIR
@@ -43,7 +44,8 @@ kf_out = RepeatedStratifiedKFold(
 kf_inner = StratifiedKFold(n_splits=INNER_N_SPLITS, shuffle=True, random_state=RANDOM_STATE)
 
 # %%
-for model_name in ["Admission", "Full"]:
+# Both models, or the one in MACRO_MODEL (run_rev2.sh <model>)
+for model_name in selected_models():
     X, Y, patient_ids = get_model_data(patient_info, model_name)
     # Missing-value indicators of the model's features
     X = X.isna().astype(int)
