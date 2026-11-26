@@ -4,7 +4,7 @@ Figure 2b: random permutation experiment. Balanced accuracy (0.5 threshold)
 of every test fold with the true labels (10 folds x 10 repetitions, no feature
 removed) and with randomly permuted labels (10 folds x number of
 permutations), compared with a Mann-Whitney test as in the first submission.
-The permutation-test p-values are in output/analysis/permutation_pvalues.csv
+The permutation-test p-values are in output/tables/permutation_pvalues.csv
 (bootstrap_ci.py).
 
 Inputs: output/<model>_model/<model>_direct_remove.csv and <model>_permutation_test.csv

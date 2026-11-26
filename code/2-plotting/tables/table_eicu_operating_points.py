@@ -11,7 +11,7 @@ They are applied unchanged to eICU, so the eICU values show what a user of the
 published model would obtain.
 
 Inputs: lib/prediction_sources.py (CULPRIT-SHOCK CV and eICU predictions)
-Outputs (output/analysis/, aggregate values only):
+Outputs (output/tables/, aggregate values only):
     eicu_operating_points.csv/.md   per model, eICU outcome and threshold: confusion
                                     matrix, sensitivity, specificity, PPV and NPV
                                     (95% Wilson intervals), and the values in CULPRIT-SHOCK
@@ -31,11 +31,11 @@ from lib.clinical_utility import (
     treat_all_net_benefit,
 )
 from lib.figure_panels import DCA_THRESHOLDS
-from lib.paths import OUTPUT_DIR
+from lib.paths import TABLES_DIR
 from lib.prediction_sources import load_predictions
 from lib.utils import ensure_dir
 
-save_dir = OUTPUT_DIR / "analysis"
+save_dir = TABLES_DIR
 ensure_dir(save_dir)
 
 MODELS = ["Admission", "Full"]

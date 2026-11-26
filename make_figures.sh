@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
-# Figures of the manuscript and the Supplementary Information, from the results
-# of run_rev2.sh (no model is trained here):
+# Tables and figures of the manuscript and the Supplementary Information, from
+# the results of run_rev2.sh (no model is trained here):
 #
-#   bash make_figures.sh                  all panels -> output/rev2/figures/
+#   bash make_figures.sh                  tables, then all figure panels
+#   bash make_figures.sh tables           only the tables   -> output/rev2/tables/
+#   bash make_figures.sh figures          only the figures  -> output/rev2/figures/
 #   bash make_figures.sh fig2 sup10       all panels of Figure 2 and of Supplementary Figure 10
 #   bash make_figures.sh supp             all supplementary panels
 #   bash make_figures.sh fig2a sup9a      only these panels
-#   MACRO_QUICK=1 bash make_figures.sh    results of the quick run -> output_quick/rev2/figures/
+#   MACRO_QUICK=1 bash make_figures.sh    results of the quick run -> output_quick/rev2/
 #
-# One script per panel in code/2-plotting/:
-#   fig<N>/fig<N><letter>.py   main figures (fig2/fig2a.py, ...)
-#   supp/sup<N>[<letter>].py   supplementary figures (supp/sup9a.py, ...)
-# saved as <output>/figures/<figure>/<panel>.png, e.g. figures/fig2/fig2a.png.
+# Scripts in code/2-plotting/:
+#   bootstrap_ci.py, tables/table_*.py   tables (output/rev2/tables/; the figures
+#                                        read the confidence intervals from them)
+#   fig<N>/fig<N><letter>.py             main figures (fig2/fig2a.py, ...)
+#   supp/sup<N>[<letter>].py             supplementary figures (supp/sup9a.py, ...)
+# Figures are saved as <output>/figures/<figure>/<panel>.png, e.g. figures/fig2/fig2a.png.
 # A failing script does not stop the others: the failures are listed at the
-# end, with the logs in <output>/logs/figures/<panel>.log.
+# end, with the logs in <output>/logs/figures/<script>.log.
 set -uo pipefail
 
 cd "$(dirname "$0")"
@@ -26,11 +30,16 @@ OUT=$("${PY[@]}" -c "import sys; sys.path.insert(0, 'code'); from lib.paths impo
 LOGS="$OUT/logs/figures"
 mkdir -p "$OUT/figures" "$LOGS"
 
-# Scripts of a folder (fig2, supp), of a panel (fig2a -> fig2/fig2a.py,
-# sup9a -> supp/sup9a.py) or of all panels of a supplementary figure (sup10)
+# Scripts of the tables, of all figures, of a folder (fig2, supp), of a panel
+# (fig2a -> fig2/fig2a.py, sup9a -> supp/sup9a.py) or of all panels of a
+# supplementary figure (sup10)
 scripts_of() {
     local name="${1%.py}"
-    if [ -d "$PLOTS/$name" ]; then
+    if [ "$name" = tables ]; then
+        printf '%s\n' "$PLOTS/bootstrap_ci.py" "$PLOTS"/tables/*.py
+    elif [ "$name" = figures ]; then
+        printf '%s\n' "$PLOTS"/fig*/fig*.py "$PLOTS"/supp/sup*.py | sort -V
+    elif [ -d "$PLOTS/$name" ]; then
         printf '%s\n' "$PLOTS/$name"/*.py | sort -V
     elif [[ "$name" =~ ^(fig[0-9]+)[a-z]$ ]]; then
         echo "$PLOTS/${BASH_REMATCH[1]}/$name.py"
@@ -44,13 +53,11 @@ scripts_of() {
     fi
 }
 
-if [ $# -gt 0 ]; then
-    mapfile -t scripts < <(for arg in "$@"; do scripts_of "$arg"; done)
-else
-    mapfile -t scripts < <(printf '%s\n' "$PLOTS"/fig*/fig*.py "$PLOTS"/supp/sup*.py | sort -V)
-fi
+# Default: the tables first (the figures read them), then the figures
+[ $# -gt 0 ] || set -- tables figures
+mapfile -t scripts < <(for arg in "$@"; do scripts_of "$arg"; done)
 
-echo "Figures of $OUT"
+echo "Tables and figures of $OUT"
 failed=()
 for script in "${scripts[@]}"; do
     panel=$(basename "$script" .py)
@@ -70,7 +77,7 @@ for script in "${scripts[@]}"; do
     fi
 done
 
-echo "Figures in $OUT/figures"
+echo "Tables in $OUT/tables, figures in $OUT/figures"
 if [ ${#failed[@]} -gt 0 ]; then
     echo "Failed (${#failed[@]}): ${failed[*]}"
     exit 1

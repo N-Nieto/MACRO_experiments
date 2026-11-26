@@ -17,12 +17,11 @@ import numpy as np
 import pandas as pd
 import shap
 from lib.clinical_utility import net_benefit
-from lib.paths import OUTPUT_DIR
+from lib.paths import OUTPUT_DIR, TABLES_DIR
 from lib.utils import ensure_dir
 from sklearn.metrics import roc_curve
 
 FIGURES_DIR = OUTPUT_DIR / "figures"
-ANALYSIS_DIR = OUTPUT_DIR / "analysis"
 # The figures are drawn large with large fonts (lib.plot_style), as in the
 # first submission
 DPI = 150
@@ -59,8 +58,8 @@ def model_label(name: str) -> str:
 
 
 def read_table(name: str) -> pd.DataFrame | None:
-    """A table of output/analysis/ (written by bootstrap_ci.py and the table_*.py scripts), None if absent."""
-    file = ANALYSIS_DIR / name
+    """A table of output/tables/ (written by bootstrap_ci.py and the table_*.py scripts), None if absent."""
+    file = TABLES_DIR / name
     if not file.exists():
         print(f"{file} not found: labels without confidence intervals (run the table scripts first)")
         return None

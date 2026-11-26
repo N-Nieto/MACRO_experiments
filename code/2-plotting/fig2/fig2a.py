@@ -4,7 +4,7 @@ Figure 2a: average ROC curve of the models and the scores in CULPRIT-SHOCK.
 
 The true positive rate of every test fold (10 folds x 10 repetitions) is
 interpolated on a common false-positive-rate grid and averaged. The AUC values
-(with the bootstrap 95% CI) are in output/analysis/auc_ci.csv (bootstrap_ci.py).
+(with the bootstrap 95% CI) are in output/tables/auc_ci.csv (bootstrap_ci.py).
 
 Inputs: output/<model>_model/ and output/scores/ predictions (lib/prediction_sources.py)
 Output: output/figures/fig2/fig2a.png

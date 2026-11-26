@@ -4,7 +4,7 @@ Table of the learning curves (Reviewer 3, comment 6), from the outputs of
 1-model_training/<model>_model/<model>_learning_curve.py. Figure:
 Supplementary Figure 8 (sup8a.py, sup8b.py).
 
-Output (output/analysis/): learning_curves.md, per model and training
+Output (output/tables/): learning_curves.md, per model and training
 fraction the training patients, events, events per feature and the mean (SD)
 over the outer folds of the training and held-out AUC.
 """
@@ -16,10 +16,10 @@ import pandas as pd
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.learning_curve import summarize_learning_curve
-from lib.paths import OUTPUT_DIR
+from lib.paths import OUTPUT_DIR, TABLES_DIR
 from lib.utils import ensure_dir
 
-save_dir = OUTPUT_DIR / "analysis"
+save_dir = TABLES_DIR
 ensure_dir(save_dir)
 
 # %% Load

@@ -11,7 +11,7 @@ Out-of-fold predictions of the main experiment (10 repetitions of 10-fold CV);
 values are the mean and SD over the repetitions.
 
 Inputs: output/Admission_model/Admission_{predictions,y_true,patient_ID,severity}.csv
-Outputs (output/analysis/, aggregate values only):
+Outputs (output/tables/, aggregate values only):
     early_death_flags.csv/.md       rates at the 0.5 threshold
 """
 
@@ -20,11 +20,11 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.clinical_utility import subgroup_flag_rates
-from lib.paths import OUTPUT_DIR
+from lib.paths import TABLES_DIR
 from lib.prediction_sources import load_admission_early_deaths
 from lib.utils import ensure_dir
 
-save_dir = OUTPUT_DIR / "analysis"
+save_dir = TABLES_DIR
 ensure_dir(save_dir)
 THRESHOLD = 0.5
 

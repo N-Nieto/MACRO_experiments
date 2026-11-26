@@ -199,7 +199,7 @@ def precision_recall(predictions: dict[str, pd.DataFrame], names: dict[str, str]
     """
     Precision-recall curves; names maps the model to its prediction source.
     Dashed: no-skill level (prevalence of the model's patients). Legend: average
-    precision with the bootstrap CI of output/analysis/pr_auc.csv when present.
+    precision with the bootstrap CI of output/tables/pr_auc.csv when present.
     """
     table = read_table("pr_auc.csv")
     table = table.set_index("model") if table is not None else None

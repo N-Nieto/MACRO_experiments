@@ -34,6 +34,10 @@ OUTPUT_DIR = (
     / RUN_NAME
 )
 
+# Aggregate tables of 2-plotting/bootstrap_ci.py and 2-plotting/tables/ (the
+# figures of 2-plotting/fig<N>/ and supp/ go to OUTPUT_DIR / "figures")
+TABLES_DIR = OUTPUT_DIR / "tables"
+
 # Missing-value baseline results are kept next to their script
 # (missing_value_analysis/output/rev2/missing_values for the full run)
 MISSING_VALUES_DIR = (

@@ -18,7 +18,7 @@ out-of-fold predictions; the CI resamples patients (lib/bootstrap.py). The
 previous "CIs" (mean +/- 1.96 SD over the 100 test folds) are reported next
 to it for comparison.
 
-Outputs (output/analysis/, aggregate values only): auc_ci.csv,
+Outputs (output/tables/, aggregate values only): auc_ci.csv,
 auc_differences.csv, permutation_pvalues.csv, bootstrap_report.md
 """
 import sys
@@ -35,13 +35,13 @@ from lib.bootstrap import (
 )
 from lib.eICU_processing import EICU_OUTCOMES
 from lib.experiment_config import QUICK, RANDOM_STATE
-from lib.paths import OUTPUT_DIR
+from lib.paths import OUTPUT_DIR, TABLES_DIR
 from lib.prediction_sources import load_predictions
 from lib.utils import ensure_dir
 
 # %%
 n_boot = 200 if QUICK else 2000
-save_dir = OUTPUT_DIR / "analysis"
+save_dir = TABLES_DIR
 ensure_dir(save_dir)
 
 

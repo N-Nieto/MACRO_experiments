@@ -2,7 +2,7 @@
 """
 Supplementary Figure 12a: precision-recall curves in CULPRIT-SHOCK (out-of-fold
 predictions of all CV repetitions). Legend: average precision with the
-bootstrap 95% CI of output/analysis/pr_auc.csv (table_precision_recall.py).
+bootstrap 95% CI of output/tables/pr_auc.csv (table_precision_recall.py).
 
 Inputs: lib/prediction_sources.py
 Output: output/figures/sup12/sup12a.png
