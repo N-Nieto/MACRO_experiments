@@ -23,8 +23,9 @@ from sklearn.metrics import roc_curve
 
 FIGURES_DIR = OUTPUT_DIR / "figures"
 ANALYSIS_DIR = OUTPUT_DIR / "analysis"
-DPI = 300
-PANEL = (4.8, 3.8)  # inches; font size 9 (lib.plot_style.use_style)
+# The figures are drawn large with large fonts (lib.plot_style), as in the
+# first submission
+DPI = 150
 
 
 def figure_path(panel: str) -> Path:
@@ -120,13 +121,14 @@ def calibration_by_repetition(long: pd.DataFrame, n_bins: int = 10) -> pd.DataFr
     """
     Calibration curve of every CV repetition (pooled out-of-fold predictions):
     mean predicted probability and observed fraction of deaths per bin of
-    equal width. Empty bins are omitted.
+    equal width, as sklearn.calibration.calibration_curve (strategy
+    "uniform"). Empty bins are omitted.
     """
     edges = np.linspace(0, 1, n_bins + 1)
     rows = []
     for repetition, d in long.groupby("repetition"):
         prediction, y = d["prediction"].to_numpy(), d["y"].to_numpy()
-        bins = np.clip(np.digitize(prediction, edges[1:-1]), 0, n_bins - 1)
+        bins = np.searchsorted(edges[1:-1], prediction)
         for k in range(n_bins):
             in_bin = bins == k
             if in_bin.any():

@@ -167,7 +167,7 @@ def removal_order(importance: pd.DataFrame, model_name: str) -> list[str]:
     return [str(f) for f in ranked if f not in ALWAYS_AVAILABLE[model_name]]
 
 
-def get_important_features(exp_name: str) -> list[str]:
+def get_important_features(exp_name: str, features: list[str] | None = None) -> list[str]:
     """
     Get the list of features with the most relevant features first.
 
@@ -178,6 +178,9 @@ def get_important_features(exp_name: str) -> list[str]:
 
     Parameters:
         exp_name (str): The name of the model.
+        features (list[str]): Features of the model (columns of X). If given,
+            the importance file must rank exactly these features (it is
+            outdated when the feature selection changed).
 
     Returns:
         List[str]: The list of features.
@@ -190,7 +193,14 @@ def get_important_features(exp_name: str) -> list[str]:
             raise FileNotFoundError(
                 f"{file} not found: run code/1-model_training/shap_analysis/feature_importance.py first."
             )
-        return removal_order(pd.read_csv(file), exp_name)
+        importance = pd.read_csv(file)
+        if features is not None and set(importance["feature"]) != set(features):
+            raise ValueError(
+                f"{file} does not rank the features of the {exp_name} model "
+                f"(differences: {sorted(set(importance['feature']) ^ set(features))}): "
+                "rerun code/1-model_training/shap_analysis/feature_importance.py."
+            )
+        return removal_order(importance, exp_name)
 
     if exp_name == "Admission_less_features":
         # Direct order of importance

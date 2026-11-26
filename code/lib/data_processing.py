@@ -85,6 +85,29 @@ def remove_low_variance_features(
     return data
 
 
+def remove_high_missing_features(data: pd.DataFrame, max_missing: float) -> pd.DataFrame:
+    """
+    Remove the features that are missing in more than ``max_missing`` (a
+    fraction, 0-1) of the rows.
+
+    When most values of a feature are missing, whether the value is recorded
+    can carry the outcome instead of the value itself (renal replacement
+    therapy in CULPRIT-SHOCK: missing in 72% of the survivors and in none of
+    the patients who died), and the tree models learn the missingness.
+
+    Parameters:
+    - data (pd.DataFrame): The input DataFrame.
+    - max_missing (float): Largest fraction of missing values kept.
+
+    Returns:
+    - pd.DataFrame: The DataFrame without the features above the threshold.
+    """
+    missing = data.isna().mean()
+    for feature, fraction in missing[missing > max_missing].items():
+        print(f"Feature {feature} deleted: {100 * fraction:.0f}% missing (maximum {100 * max_missing:.0f}%)")
+    return data.loc[:, missing <= max_missing]
+
+
 def naming_for_shap(data: pd.DataFrame) -> pd.DataFrame:
     """
     Rename the feature columns to their readable names for the SHAP analyses

@@ -14,7 +14,10 @@ import os
 import numpy as np
 import pandas as pd
 from lib.data_load_utils import get_data_from_features
-from lib.data_processing import remove_low_variance_features
+from lib.data_processing import (
+    remove_high_missing_features,
+    remove_low_variance_features,
+)
 from lib.experiment_definitions import get_features
 
 QUICK = os.environ.get("MACRO_QUICK", "0") == "1"
@@ -22,6 +25,11 @@ QUICK = os.environ.get("MACRO_QUICK", "0") == "1"
 RANDOM_STATE = 23
 # Minimum feature variance (binary features: prevalence between ~11% and ~89%)
 VARIANCE_THS = 0.10
+# Largest fraction of missing values of a feature, in the patients of the model.
+# Removes renal replacement therapy (44% missing in the Full cohort, missing
+# only in survivors, so its missingness predicts the outcome); the next most
+# missing features are INR (38%), NT-proBNP, troponin T and ALAT (36%).
+MAX_MISSING = 0.40
 # Outcome: all-cause death within 30 days
 ENDPOINT = "fu_ce_death_le30d_yn"  # or "fu_ce_death_le365d_yn"
 # Day of death (0 = died on the admission day)
@@ -75,12 +83,22 @@ def model_cohort(patient_info: pd.DataFrame, model_name: str) -> pd.DataFrame:
     return patient_info
 
 
+def filter_features(X: pd.DataFrame) -> pd.DataFrame:
+    """
+    Features kept for a model: at most MAX_MISSING missing values and a
+    variance above VARIANCE_THS (both computed on the patients of the model).
+    """
+    X = remove_high_missing_features(X, MAX_MISSING)
+    return remove_low_variance_features(X, VARIANCE_THS)
+
+
 def get_model_data(
     patient_info: pd.DataFrame, model_name: str
 ) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
     """
     Feature matrix, labels and patient IDs of the Admission or Full model:
-    cohort selection, feature set and low-variance filter, as in the paper.
+    cohort selection, feature set, missing-value and low-variance filters
+    (filter_features).
 
     Returns
     -------
@@ -90,7 +108,7 @@ def get_model_data(
     """
     cohort = model_cohort(patient_info, model_name)
     X = get_data_from_features(cohort, get_features(FEATURE_SET[model_name]))
-    X = remove_low_variance_features(X, VARIANCE_THS)
+    X = filter_features(X)
     # All features as float: columns without missing values are read as int,
     # and pandas 3 refuses to write NaN into them (feature-removal scenarios)
     X = X.astype(float)

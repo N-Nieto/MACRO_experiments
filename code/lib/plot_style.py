@@ -1,35 +1,27 @@
 """
-Colors and axis style of the analysis figures (2-plotting/plot_*.py).
-
-Categorical colors in a fixed order, one per entity (validated for color
-vision deficiency; contrast against white is below 3:1 for some slots, so
-every figure also labels its lines directly and writes a table).
+Style of the figures (code/2-plotting): the style of the figures of the first
+submission, i.e. the matplotlib defaults (default color cycle C0, C1, ...,
+'b-', 'r--', 'k:' lines, full grid, framed legends) with large fonts, drawn
+on large figures.
 """
 
 import matplotlib.pyplot as plt
 
-SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600"]  # categorical slots 1-4
-# One color per model or score in every figure; the benchmark scores are drawn
-# with dashed lines (secondary encoding)
-MODEL_COLORS = {
-    "Admission": SERIES[0], "Full": SERIES[1], "BOS,MA2": SERIES[2], "CLIP": SERIES[2], "SAPS II": SERIES[3],
-}
-COHORT_COLORS = {"CULPRIT-SHOCK": SERIES[0], "eICU": SERIES[1]}
-OUTCOME_COLORS = {"Alive": SERIES[0], "Expired": SERIES[1]}
-TEXT, TEXT_SECONDARY, GRID, REFERENCE = "#191919", "#666666", "#e6e6e6", "#8c8c8c"
+SMALL_SIZE = 20
+MEDIUM_SIZE = 25
+BIGGER_SIZE = 30
+
+# Default color cycle of matplotlib (as in the first submission)
+COHORT_COLORS = {"CULPRIT-SHOCK": "C0", "eICU": "C1"}
+OUTCOME_COLORS = {"Alive": "C0", "Expired": "C1"}
 
 
 def use_style() -> None:
-    plt.rcParams.update({
-        "font.size": 9, "axes.edgecolor": TEXT_SECONDARY, "text.color": TEXT, "axes.labelcolor": TEXT,
-        "xtick.color": TEXT_SECONDARY, "ytick.color": TEXT_SECONDARY, "axes.titlesize": 10,
-        "axes.titlelocation": "left", "legend.frameon": False,
-    })
-
-
-def clean_axes(ax) -> None:
-    """Recessive grid, no top/right spines."""
-    ax.grid(color=GRID, linewidth=0.8)
-    ax.set_axisbelow(True)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
+    """Font sizes of the plotting notebooks of the first submission."""
+    plt.rc("font", size=SMALL_SIZE)  # controls default text sizes
+    plt.rc("axes", titlesize=BIGGER_SIZE)  # fontsize of the axes title
+    plt.rc("axes", labelsize=MEDIUM_SIZE)  # fontsize of the x and y labels
+    plt.rc("xtick", labelsize=SMALL_SIZE)  # fontsize of the tick labels
+    plt.rc("ytick", labelsize=SMALL_SIZE)  # fontsize of the tick labels
+    plt.rc("legend", fontsize=SMALL_SIZE)  # legend fontsize
+    plt.rc("figure", titlesize=BIGGER_SIZE)  # fontsize of the figure title
