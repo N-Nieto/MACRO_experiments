@@ -16,6 +16,7 @@ from lib.data_processing import remove_random_features_fix_number
 from lib.experiment_config import (
     ENDPOINT,
     INNER_N_SPLITS,
+    MAX_MISSING,
     OUT_N_REPETITIONS,
     OUT_N_SPLITS,
     RANDOM_STATE,
@@ -83,7 +84,7 @@ kf_inner = StratifiedKFold(
 )
 
 # Get features in the direct order of importance
-direct_removal = get_important_features("Full")
+direct_removal = get_important_features("Full", list(X.columns))
 
 # Inverse order of importance
 inverse_removal = direct_removal[::-1]
@@ -270,6 +271,7 @@ experiment_setting = {
     "out_n_repetitions": out_n_repetitions,
     "inner_n_splits": inner_n_splits,
     "variance_ths": VARIANCE_THS,
+    "max_missing": MAX_MISSING,
     "ths_range": ths_range,
     "params_optuna": params_optuna,
     "n_participants": n_participants,

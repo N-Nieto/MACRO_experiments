@@ -44,7 +44,7 @@ for name in ["Admission", "Full"]:
     tables.append(t)
 table = pd.concat(tables, ignore_index=True)
 table.insert(2, "label", table["feature"].map(labels))
-table.insert(3, "in model", table["feature"].isin(in_model).map({True: "yes", False: "no (low variance)"}))
+table.insert(3, "in model", table["feature"].map(lambda f: "yes" if f in in_model else f"no ({cohorts.excluded[f]})"))
 table = table.rename(columns={
     "a_missing_%": "CULPRIT % missing", "a_summary": "CULPRIT", "b_missing_%": "eICU % missing", "b_summary": "eICU",
 })
