@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Full run of the second revision: tests, eICU cohort extraction, CULPRIT-SHOCK
 # models and scores, eICU validation, SHAP, learning curves, final models,
-# permutation tests and the analyses that use their outputs.
+# permutation tests, the analyses that use their outputs and the figures.
 #
 #   bash run_rev2.sh                  full run    -> output/rev2/
 #   MACRO_QUICK=1 bash run_rev2.sh    quick run   -> output_quick/rev2/
@@ -9,8 +9,7 @@
 # The output folder is lib/paths.OUTPUT_DIR; the data folder is lib/paths.DATA_DIR
 # (set MACRO_DATA_DIR to use another one). Each step writes its log to
 # <output>/logs/<step>.log and the run stops at the first failing step.
-# The plotting notebooks (code/2-plotting/*.ipynb) are not run here; they read
-# the results from the same output folder.
+# The figures (step 9) can be redone alone with make_figures.sh.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -87,14 +86,18 @@ run code/1-model_training/train_final_models.py
 run code/1-model_training/Admission_model/Admission_model_permutation_test.py
 run code/1-model_training/Full_model/Full_model_experiment_permutation_test.py
 
-# 8. Analyses from the saved predictions: bootstrap CIs and permutation p-values,
-#    learning curves, eICU operating points and decision curves, classification
-#    of early deaths and survivors, precision-recall AUC
+# 8. Tables from the saved predictions (output/analysis/): bootstrap CIs and
+#    permutation p-values, learning curves, eICU operating points and net
+#    benefit, classification of early deaths and survivors, precision-recall AUC
 run code/2-plotting/bootstrap_ci.py
-run code/2-plotting/plot_learning_curves.py
-run code/2-plotting/plot_eicu_operating_points.py
-run code/2-plotting/plot_early_death_flags.py
-run code/2-plotting/plot_precision_recall.py
+run code/2-plotting/table_learning_curves.py
+run code/2-plotting/table_eicu_operating_points.py
+run code/2-plotting/table_early_death_flags.py
+run code/2-plotting/table_precision_recall.py
+
+# 9. Figures of the manuscript and the Supplementary Information (<output>/figures/)
+echo "[$(date '+%F %T')] figures"
+bash make_figures.sh || { echo "FAILED: figures (logs: $LOGS/figures)"; exit 1; }
 
 echo "finished: $(date '+%F %T')" >> "$OUT/run_info.txt"
 echo "All steps done. Results in $OUT"
