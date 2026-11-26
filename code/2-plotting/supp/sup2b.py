@@ -25,7 +25,7 @@ X, y, _ = get_model_data(load_CULPRIT_data(CULPRIT_DIR), "Full")
 admission = get_features("Admission")
 X = X[[f for f in X.columns if f not in admission]]
 # %%
-fig = missing_per_patient(X, y, f"24-hour features, patients alive at 24 h ({len(y)} patients)")
+fig = missing_per_patient(X, y)
 save(fig, "sup2b")
 
 # %%

@@ -16,32 +16,24 @@ import seaborn as sns
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.data_load_utils import load_CULPRIT_data
 from lib.experiment_config import ENDPOINT, model_cohort
-from lib.figures import PANEL, save
+from lib.figures import save
 from lib.paths import CULPRIT_DIR
-from lib.plot_style import OUTCOME_COLORS, clean_axes, use_style
+from lib.plot_style import OUTCOME_COLORS, use_style
 
 use_style()
 cohort = model_cohort(load_CULPRIT_data(CULPRIT_DIR), "Admission")
-data = pd.DataFrame({
-    "Age (years)": cohort["had_dem_age_yr"].to_numpy(dtype=float),
+patient_measures = pd.DataFrame({
+    "Age": cohort["had_dem_age_yr"].to_numpy(dtype=float),
     "Sex": cohort["had_dem_male_yn"].map({1: "Male", 0: "Female"}).to_numpy(),
     "30-day outcome": cohort[ENDPOINT].map({0: "Alive", 1: "Expired"}).to_numpy(),
 }).dropna()
-SEXES = ["Male", "Female"]
-n_sex = data["Sex"].value_counts()
-n_outcome = data["30-day outcome"].value_counts()
+print(patient_measures["Sex"].value_counts().to_string())
+print(patient_measures["30-day outcome"].value_counts().to_string())
 
 # %%
-fig, ax = plt.subplots(figsize=(PANEL[0] + 1.6, PANEL[1] + 0.4))
-sns.swarmplot(data=data, x="Sex", y="Age (years)", hue="30-day outcome", order=SEXES,
-              hue_order=list(OUTCOME_COLORS), palette=OUTCOME_COLORS, dodge=True, size=2.2, ax=ax)
-ax.set_xticks(range(len(SEXES)), [f"{s} ({n_sex.get(s, 0)} patients)" for s in SEXES])
-ax.set_xlabel("")
-clean_axes(ax)
-ax.grid(axis="x", visible=False)
-handles, labels = ax.get_legend_handles_labels()
-ax.legend(handles, [f"{label} ({n_outcome.get(label, 0)} patients)" for label in labels], title="30-day outcome",
-          loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, fontsize=8, title_fontsize=8, markerscale=1.5)
+fig, ax = plt.subplots(1, 1, figsize=[10, 7])
+sns.swarmplot(patient_measures, y="Age", hue="30-day outcome", x="Sex", order=["Male", "Female"],
+              hue_order=list(OUTCOME_COLORS), ax=ax)
 save(fig, "sup1")
 
 # %%

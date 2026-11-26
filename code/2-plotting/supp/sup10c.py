@@ -21,7 +21,7 @@ OUTCOME = "in_hospital_death"
 require(EICU_FILES[MODEL])
 name = f"{MODEL} (eICU, {OUTCOME})"
 # %%
-fig = decision_curve(load_predictions([name])[name], MODEL, "eICU, in-hospital death")
+fig = decision_curve(load_predictions([name])[name], "Decision Curve Analysis: BOS,MA$_2$ (eICU)")
 save(fig, "sup10c")
 
 # %%

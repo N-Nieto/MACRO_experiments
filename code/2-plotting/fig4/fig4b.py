@@ -15,9 +15,12 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.figure_panels import shap_beeswarm
 from lib.figures import save
+from lib.plot_style import use_style
 
+use_style()
+MAX_DISPLAY = 20  # as in the first submission
 # %%
-fig = shap_beeswarm("Admission")
+fig = shap_beeswarm("Admission", MAX_DISPLAY)
 save(fig, "fig4b")
 
 # %%

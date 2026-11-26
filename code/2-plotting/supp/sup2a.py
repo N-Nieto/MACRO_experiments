@@ -21,7 +21,7 @@ from lib.plot_style import use_style
 use_style()
 X, y, _ = get_model_data(load_CULPRIT_data(CULPRIT_DIR), "Admission")
 # %%
-fig = missing_per_patient(X, y, f"Admission features ({len(y)} patients)")
+fig = missing_per_patient(X, y)
 save(fig, "sup2a")
 
 # %%

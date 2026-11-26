@@ -15,8 +15,10 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.figure_panels import shap_clustering
 from lib.figures import save
+from lib.plot_style import use_style
 
-MAX_DISPLAY = None  # all features
+use_style()
+MAX_DISPLAY = 35  # as in the first submission
 CUTOFF = 0.8
 # %%
 fig = shap_clustering("Full", MAX_DISPLAY, CUTOFF)

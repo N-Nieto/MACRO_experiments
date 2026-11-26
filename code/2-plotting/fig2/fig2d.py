@@ -3,7 +3,7 @@
 Figure 2d: calibration of the Full model in CULPRIT-SHOCK.
 
 One curve per CV repetition (pooled out-of-fold predictions, 10 bins of equal
-width; gray) and their mean +- SD per bin.
+width; black stars) and their mean +- SD per bin.
 
 Inputs: output/Full_model/Full_{predictions,y_true,patient_ID}.csv
 Output: output/figures/fig2/fig2d.png
@@ -21,7 +21,7 @@ use_style()
 MODEL = "Full"
 require(*CV_SOURCES[MODEL])
 # %%
-fig = calibration(load_predictions([MODEL])[MODEL], MODEL)
+fig = calibration(load_predictions([MODEL])[MODEL])
 save(fig, "fig2d")
 
 # %%

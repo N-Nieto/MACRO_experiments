@@ -17,11 +17,14 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.figure_panels import shap_waterfall
 from lib.figures import save
+from lib.plot_style import use_style
 
+use_style()
+MAX_DISPLAY = 10  # shap default, as in the first submission
 ROW = 122
 OUTCOME = 1  # 30-day outcome: 0 Alive, 1 Expired
 # %%
-fig = shap_waterfall("Admission", OUTCOME, ROW)
+fig = shap_waterfall("Admission", OUTCOME, ROW, MAX_DISPLAY)
 save(fig, "fig5b")
 
 # %%

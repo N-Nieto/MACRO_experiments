@@ -3,7 +3,7 @@
 Figure 2c: calibration of the Admission model in CULPRIT-SHOCK.
 
 One curve per CV repetition (pooled out-of-fold predictions, 10 bins of equal
-width; gray) and their mean +- SD per bin.
+width; black stars) and their mean +- SD per bin.
 
 Inputs: output/Admission_model/Admission_{predictions,y_true,patient_ID}.csv
 Output: output/figures/fig2/fig2c.png
@@ -21,7 +21,7 @@ use_style()
 MODEL = "Admission"
 require(*CV_SOURCES[MODEL])
 # %%
-fig = calibration(load_predictions([MODEL])[MODEL], MODEL)
+fig = calibration(load_predictions([MODEL])[MODEL])
 save(fig, "fig2c")
 
 # %%

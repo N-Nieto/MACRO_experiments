@@ -14,7 +14,9 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from lib.cohort_plots import cohort_figure, load_cohorts
 from lib.figures import save
+from lib.plot_style import use_style
 
+use_style()
 cohorts = load_cohorts()
 # %%
 fig = cohort_figure(cohorts, "Full", "24 h features (patients alive at 24 h): CULPRIT-SHOCK vs eICU")

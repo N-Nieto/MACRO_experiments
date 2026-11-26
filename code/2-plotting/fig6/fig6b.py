@@ -22,7 +22,7 @@ use_style()
 MODEL = "Full"
 require(*CV_SOURCES[MODEL])
 # %%
-fig = decision_curve(load_predictions([MODEL])[MODEL], MODEL, "CULPRIT-SHOCK, out-of-fold predictions")
+fig = decision_curve(load_predictions([MODEL])[MODEL], "Decision Curve Analysis: Full Model")
 save(fig, "fig6b")
 
 # %%

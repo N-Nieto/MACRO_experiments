@@ -2,7 +2,7 @@
 """
 Figure 3b: impact of missing values on the Full model.
 
-Balanced accuracy (0.5 threshold; mean +- SD over the test folds) when
+Balanced accuracy (0.5 threshold; mean and 95% CI over the test folds) when
 features are replaced by missing values: worst case (in the order of the
 feature importance, output/feature_importance/), best case (inverse order)
 and random order.
