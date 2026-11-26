@@ -1,8 +1,11 @@
-"""Tests for lib.data_processing.remove_random_features_fix_number."""
+"""Tests for lib.data_processing (feature removal and missing-value filter)."""
 import numpy as np
 import pandas as pd
 import pytest
-from lib.data_processing import remove_random_features_fix_number
+from lib.data_processing import (
+    remove_high_missing_features,
+    remove_random_features_fix_number,
+)
 
 BASIC = ["age", "sex"]
 
@@ -51,3 +54,15 @@ def test_zero_removed_returns_copy():
     out = remove_random_features_fix_number(df, 0, BASIC)
     pd.testing.assert_frame_equal(out, df)
     assert out is not df
+
+
+def test_remove_high_missing_features():
+    df = pd.DataFrame({
+        "complete": [1.0, 2.0, 3.0, 4.0, 5.0],
+        "two_missing": [1.0, np.nan, np.nan, 4.0, 5.0],  # 40%: kept at 0.4
+        "three_missing": [np.nan, np.nan, np.nan, 4.0, 5.0],  # 60%: removed
+    })
+    kept = remove_high_missing_features(df, 0.4)
+    assert list(kept.columns) == ["complete", "two_missing"]
+    assert list(remove_high_missing_features(df, 0.2).columns) == ["complete"]
+    assert df.shape == (5, 3)

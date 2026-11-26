@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 from lib.data_load_utils import load_CULPRIT_data
-from lib.experiment_config import get_model_data, get_params_optuna
+from lib.experiment_config import MAX_MISSING, get_model_data, get_params_optuna
 from synthetic_data import write_synthetic_culprit
 
 
@@ -37,3 +37,14 @@ def test_search_space_matches_supplementary_table_10():
     assert (adm["alpha_min"], adm["alpha_max"]) == (1e-8, 10)
     assert (adm["lambda_min"], adm["lambda_max"]) == (1e-8, 10)
     assert (adm["eta_min"], adm["eta_max"]) == (0.1, 1)
+
+
+def test_features_above_max_missing_are_removed(patient_info):
+    info = patient_info.copy()
+    # Missing in most survivors and in no death: the missingness predicts the outcome
+    survivors = info["fu_ce_death_le30d_yn"] == 0
+    info.loc[survivors, "renal_replacement_therapy"] = np.nan
+    X, _, _ = get_model_data(info, "Full")
+    assert survivors.mean() > MAX_MISSING
+    assert "renal_replacement_therapy" not in X.columns
+    assert (X.isna().mean() <= MAX_MISSING).all()
