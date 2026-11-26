@@ -90,10 +90,10 @@ run code/1-model_training/Full_model/Full_model_experiment_permutation_test.py
 #    permutation p-values, learning curves, eICU operating points and net
 #    benefit, classification of early deaths and survivors, precision-recall AUC
 run code/2-plotting/bootstrap_ci.py
-run code/2-plotting/table_learning_curves.py
-run code/2-plotting/table_eicu_operating_points.py
-run code/2-plotting/table_early_death_flags.py
-run code/2-plotting/table_precision_recall.py
+run code/2-plotting/tables/table_learning_curves.py
+run code/2-plotting/tables/table_eicu_operating_points.py
+run code/2-plotting/tables/table_early_death_flags.py
+run code/2-plotting/tables/table_precision_recall.py
 
 # 9. Figures of the manuscript and the Supplementary Information (<output>/figures/)
 echo "[$(date '+%F %T')] figures"
