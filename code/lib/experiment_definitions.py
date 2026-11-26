@@ -1,3 +1,7 @@
+import pandas as pd
+from lib.paths import OUTPUT_DIR
+
+
 def get_features(exp_name: str) -> list[str]:
     """
     Get the list of features based on the experiment name.
@@ -143,9 +147,34 @@ def get_features(exp_name: str) -> list[str]:
     return features_list
 
 
+# Features never removed in the missing-values scenarios (always available):
+# age and sex for the Admission model, all admission features for the Full model
+ALWAYS_AVAILABLE = {
+    "Admission": ["had_dem_age_yr", "had_dem_male_yn"],
+    "Full": get_features("Admission"),
+}
+# Written by 1-model_training/shap_analysis/feature_importance.py
+FEATURE_IMPORTANCE_DIR = OUTPUT_DIR / "feature_importance"
+
+
+def removal_order(importance: pd.DataFrame, model_name: str) -> list[str]:
+    """
+    Features removed in the worst-case scenario, most important first: the
+    model features sorted by mean absolute SHAP value, without the features
+    that are always available.
+    """
+    ranked = importance.sort_values("mean_abs_shap", ascending=False)["feature"]
+    return [str(f) for f in ranked if f not in ALWAYS_AVAILABLE[model_name]]
+
+
 def get_important_features(exp_name: str) -> list[str]:
     """
     Get the list of features with the most relevant features first.
+
+    For the Admission and Full models the order is the mean absolute SHAP value
+    over the whole data, computed by shap_analysis/feature_importance.py, which
+    has to be run first (the order of the first submission no longer applies:
+    the search space, the features and the unit harmonization changed).
 
     Parameters:
         exp_name (str): The name of the model.
@@ -155,49 +184,15 @@ def get_important_features(exp_name: str) -> list[str]:
     """
     features_list: list[str]
 
-    if exp_name == "Admission":
-        # Direct order of importance
-        features_list = [
-            "p_rf_dyslip_yn",
-            "hpr_hmdyn_hr_bpm",
-            "hpr_hmdyn_dbp_mmhg",
-            "had_sy_ams_yn",
-            "hpr_ecg_sinrhy_y",
-            "had_pex_height_cm",
-            "had_base_mechvent_yn",
-            "p_rf_dm_yn",
-            "had_pex_weight_kg",
-            "hpr_hmdyn_sbp_mmhg",
-            "p_mh_pad_yn",
-            "hpr_ecg_stemi_yn",
-            "previous_heart_complications",
-            "p_rf_aht_yn",
-            "had_sy_extremity_yn",
-            "had_base_cpr24h_yn",
-            "hpr_ecg_afib_y",
-        ]
+    if exp_name in ("Admission", "Full"):
+        file = FEATURE_IMPORTANCE_DIR / f"{exp_name}_feature_importance.csv"
+        if not file.exists():
+            raise FileNotFoundError(
+                f"{file} not found: run code/1-model_training/shap_analysis/feature_importance.py first."
+            )
+        return removal_order(pd.read_csv(file), exp_name)
 
-    elif exp_name == "Full":
-        # Direct order of importance
-        features_list = [
-            "creatine",
-            "icu_lab_lact16hpci_x",
-            "icu_lab_lact8hpci_x",
-            "pbnp",
-            "icu_lab_lact24hpci_x",
-            "admission_lactate",
-            "crp",
-            "hematocrit",
-            "glucose",
-            "white_cell_count",
-            "icu_lab_inr_r",
-            "tnt",
-            "hpe_proc_mechs_yn",
-            "alat",
-            "icu_lab_ck_x",
-        ]
-
-    elif exp_name == "Admission_less_features":
+    if exp_name == "Admission_less_features":
         # Direct order of importance
         features_list = [
             "p_rf_dyslip_yn",

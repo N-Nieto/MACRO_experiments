@@ -57,7 +57,10 @@ run code/0-preprocessing/check_lab_units.py
 run code/0-preprocessing/compare_culprit_eicu.py
 run code/0-preprocessing/BOSMA_score_experiment.py
 
-# 2. CULPRIT-SHOCK: models (repeated nested CV), scores, missingness-only baseline
+# 2. CULPRIT-SHOCK: feature importance on the whole data (order of the feature
+#    removal in the missing-values scenarios), models (repeated nested CV),
+#    scores, missingness-only baseline
+run code/1-model_training/shap_analysis/feature_importance.py
 run code/1-model_training/Admission_model/Admission_model_experiment.py
 run code/1-model_training/Full_model/Full_model_experiment.py
 run code/1-model_training/scores/score_main_script_experiment.py
@@ -84,9 +87,14 @@ run code/1-model_training/train_final_models.py
 run code/1-model_training/Admission_model/Admission_model_permutation_test.py
 run code/1-model_training/Full_model/Full_model_experiment_permutation_test.py
 
-# 8. Analyses: bootstrap CIs and permutation p-values, learning-curve figure
+# 8. Analyses from the saved predictions: bootstrap CIs and permutation p-values,
+#    learning curves, eICU operating points and decision curves, classification
+#    of early deaths and survivors, precision-recall AUC
 run code/2-plotting/bootstrap_ci.py
 run code/2-plotting/plot_learning_curves.py
+run code/2-plotting/plot_eicu_operating_points.py
+run code/2-plotting/plot_early_death_flags.py
+run code/2-plotting/plot_precision_recall.py
 
 echo "finished: $(date '+%F %T')" >> "$OUT/run_info.txt"
 echo "All steps done. Results in $OUT"

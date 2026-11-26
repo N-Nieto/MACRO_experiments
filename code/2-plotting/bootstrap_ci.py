@@ -32,12 +32,11 @@ from lib.bootstrap import (
     bootstrap_auc,
     bootstrap_auc_difference,
     fold_auc_summary,
-    read_fold_predictions,
-    single_test_set,
 )
 from lib.eICU_processing import EICU_OUTCOMES
-from lib.experiment_config import OUT_N_SPLITS, QUICK, RANDOM_STATE
-from lib.paths import MISSING_VALUES_DIR, OUTPUT_DIR
+from lib.experiment_config import QUICK, RANDOM_STATE
+from lib.paths import OUTPUT_DIR
+from lib.prediction_sources import load_predictions
 from lib.utils import ensure_dir
 
 # %%
@@ -46,36 +45,6 @@ save_dir = OUTPUT_DIR / "analysis"
 ensure_dir(save_dir)
 
 
-def cv_files(folder: Path, name: str) -> list[Path]:
-    return [folder / f"{name}_{s}.csv" for s in ("predictions", "y_true", "patient_ID")]
-
-
-def missing_files(model: str) -> list[Path]:
-    folder = MISSING_VALUES_DIR
-    return [folder / f"{s}_{model}_base_missing.csv" for s in ("predictions", "y_true", "patient_ID")]
-
-
-CV_SOURCES = {
-    "Admission": cv_files(OUTPUT_DIR / "Admission_model", "Admission"),
-    "Full": cv_files(OUTPUT_DIR / "Full_model", "Full"),
-    "SAPS II": cv_files(OUTPUT_DIR / "scores", "SAPS"),
-    "IABP-SHOCK II": cv_files(OUTPUT_DIR / "scores", "IABP"),
-    "CLIP": cv_files(OUTPUT_DIR / "scores", "CLIP"),
-    "CardShock": cv_files(OUTPUT_DIR / "scores", "CardShock"),
-    "Admission (missingness only)": missing_files("Admission"),
-    "Full (missingness only)": missing_files("Full"),
-}
-EICU_FILES = {
-    "Admission": OUTPUT_DIR / "eICU" / "Admission_model" / "Admission_eICU_predictions.csv",
-    "Full": OUTPUT_DIR / "eICU" / "Full_model" / "Full_eICU_predictions.csv",
-    "BOS,MA2": OUTPUT_DIR / "eICU" / "BOSMAN_eICU_predictions.csv",
-}
-# One entry per model and eICU label, e.g. "Full (eICU, in_hospital_death)"
-EICU_SOURCES = {
-    f"{model} (eICU, {outcome})": (file, outcome)
-    for outcome in EICU_OUTCOMES
-    for model, file in EICU_FILES.items()
-}
 PAIRS = [
     ("Full", "Admission"),
     ("Full", "SAPS II"),
@@ -96,26 +65,8 @@ for outcome in EICU_OUTCOMES:
         (f"Full (eICU, {outcome})", f"Admission (eICU, {outcome})"),
     ]
 
-# %% Load predictions
-predictions = {}
-for name, files in CV_SOURCES.items():
-    if all(f.exists() for f in files):
-        predictions[name] = read_fold_predictions(*files, n_splits=OUT_N_SPLITS)
-    else:
-        print(f"skipped {name}: missing {[f.name for f in files if not f.exists()]}")
-for name, (file, outcome) in EICU_SOURCES.items():
-    label = f"y_{outcome}"
-    if not file.exists():
-        print(f"skipped {name}: missing {file.name}")
-        continue
-    d = pd.read_csv(file, index_col=0)
-    if label not in d:
-        print(f"skipped {name}: no {label} column in {file.name} (rerun the eICU scripts)")
-        continue
-    d = d.dropna(subset=[label])
-    predictions[name] = single_test_set(
-        d["prediction"].to_numpy(), d[label].astype(int).to_numpy(), d.index.to_numpy()
-    )
+# %% Load predictions (lib/prediction_sources.py)
+predictions = load_predictions()
 
 # %% AUC with bootstrap CI
 rows = []

@@ -73,3 +73,27 @@ def compare_cohorts(
             "SMD": standardized_difference(col_a, col_b, binary, log),
         })
     return pd.DataFrame(rows)
+
+
+def outcome_summary(
+    data: pd.DataFrame, y: np.ndarray | pd.Series, features: list[str], min_group: int = 10
+) -> pd.DataFrame:
+    """
+    One row per feature, by outcome (0 = alive, 1 = died): summary (n positive
+    (%) or median [Q1, Q3]) and missing values n (%), as in the supplementary
+    tables of patient characteristics. Aggregate values only.
+    """
+    y = pd.Series(np.asarray(y), index=data.index)
+    rows = []
+    for f in features:
+        col = data[f] if f in data else pd.Series(np.nan, index=data.index)
+        binary = is_binary(col)
+        row = {"feature": f, "type": "binary" if binary else "continuous"}
+        for name, group in (("alive", 0), ("died", 1)):
+            values = col[y == group]
+            n_missing = int(values.isna().sum())
+            row[name] = summarize(values, binary, min_group)
+            row[f"{name}_missing"] = f"{n_missing} ({100 * n_missing / max(len(values), 1):.0f}%)"
+        rows.append(row)
+    return pd.DataFrame(rows)
+

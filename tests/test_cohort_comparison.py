@@ -2,7 +2,14 @@
 import numpy as np
 import pandas as pd
 import pytest
-from lib.cohort_comparison import compare_cohorts, is_binary, standardized_difference, summarize, use_log_scale
+from lib.cohort_comparison import (
+    compare_cohorts,
+    is_binary,
+    outcome_summary,
+    standardized_difference,
+    summarize,
+    use_log_scale,
+)
 
 
 def test_binary_and_log_detection():
@@ -29,3 +36,13 @@ def test_summaries_are_aggregate_only():
     t = compare_cohorts(pd.DataFrame({"a": range(20), "b": [0, 1] * 10}), pd.DataFrame({"b": [1] * 20}), ["a", "b"])
     assert t.set_index("feature").loc["a", "b_summary"] == "not available"
     assert t.set_index("feature").loc["b", "type"] == "binary"
+
+
+def test_outcome_summary():
+    data = pd.DataFrame({"flag": [1, 0] * 10 + [1] * 10, "lab": [np.nan] * 5 + list(range(25))})
+    y = np.array([0] * 20 + [1] * 10)
+    t = outcome_summary(data, y, ["flag", "lab", "absent"]).set_index("feature")
+    assert t.loc["flag", "alive"] == "10 (50%)" and t.loc["flag", "died"] == "10 (100%)"
+    assert t.loc["lab", "alive_missing"] == "5 (25%)" and t.loc["lab", "died_missing"] == "0 (0%)"
+    assert t.loc["absent", "alive"] == "not available"
+

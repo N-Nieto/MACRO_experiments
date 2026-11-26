@@ -1,17 +1,37 @@
 """Tests for lib.experiment_definitions."""
+import pandas as pd
 import pytest
-from lib.experiment_definitions import get_features, get_important_features
+from lib import experiment_definitions
+from lib.experiment_definitions import get_features, get_important_features, removal_order
 
 
-@pytest.mark.parametrize(
-    "importance_name, feature_set, n_expected",
-    [("Admission", "Admission", 17), ("Full", "24hs", 15), ("Admission_less_features", "Admission_less_features", 10)],
-)
-def test_important_features_are_valid(importance_name, feature_set, n_expected):
-    ranked = get_important_features(importance_name)
-    assert len(ranked) == n_expected
-    assert len(set(ranked)) == len(ranked)  # no duplicates
-    assert set(ranked) <= set(get_features(feature_set))
+def test_legacy_importance_list_is_valid():
+    ranked = get_important_features("Admission_less_features")
+    assert len(ranked) == 10 and len(set(ranked)) == 10
+    assert set(ranked) <= set(get_features("Admission_less_features"))
+
+
+def test_removal_order_skips_always_available_features():
+    admission = get_features("Admission")
+    importance = pd.DataFrame({"feature": admission, "mean_abs_shap": range(len(admission))})
+    order = removal_order(importance, "Admission")
+    assert order[0] == admission[-1]  # largest mean |SHAP| first
+    assert "had_dem_age_yr" not in order and "had_dem_male_yn" not in order
+    assert len(order) == len(admission) - 2
+
+    full = get_features("24hs")
+    order = removal_order(pd.DataFrame({"feature": full, "mean_abs_shap": 1.0}), "Full")
+    assert set(order) == set(full) - set(admission)
+
+
+def test_order_read_from_feature_importance_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(experiment_definitions, "FEATURE_IMPORTANCE_DIR", tmp_path)
+    with pytest.raises(FileNotFoundError):
+        get_important_features("Full")
+    pd.DataFrame(
+        {"feature": ["had_dem_age_yr", "creatine", "pbnp"], "mean_abs_shap": [0.5, 0.1, 0.3]}
+    ).to_csv(tmp_path / "Full_feature_importance.csv", index=False)
+    assert get_important_features("Full") == ["pbnp", "creatine"]
 
 
 @pytest.mark.parametrize("func", [get_features, get_important_features])

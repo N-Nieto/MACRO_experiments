@@ -13,6 +13,9 @@ Outputs (output/data_checks/, aggregate values only):
     culprit_vs_eicu_admission.png/.pdf, culprit_vs_eicu_24h.png/.pdf
     culprit_vs_eicu_features.md   n, % missing, median [IQR] or n (%), and the
         standardized mean difference (SMD) per feature
+    features_by_outcome.md        per cohort, median [IQR] or n (%) and missing
+        values n (%) for patients alive and dead (CULPRIT-SHOCK: 30-day death;
+        eICU: in-hospital death), for the supplementary tables
 """
 import sys
 from pathlib import Path
@@ -22,10 +25,10 @@ import numpy as np
 import pandas as pd
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
-from lib.cohort_comparison import compare_cohorts, is_binary, use_log_scale
+from lib.cohort_comparison import compare_cohorts, is_binary, outcome_summary, use_log_scale
 from lib.data_load_utils import get_data_from_features, load_CULPRIT_data, load_eICU
 from lib.data_processing import remove_low_variance_features
-from lib.experiment_config import VARIANCE_THS, model_cohort
+from lib.experiment_config import ENDPOINT, VARIANCE_THS, model_cohort
 from lib.experiment_definitions import get_features
 from lib.feature_names import feature_label
 from lib.paths import CULPRIT_DIR, DATA_DIR, OUTPUT_DIR
@@ -51,9 +54,15 @@ culprit = {
     "Full": get_data_from_features(model_cohort(patient_info, "Full"), get_features("24hs")),
 }
 # eICU with the same proxies/alignment as in the validation (load_eICU)
-eicu = {
-    name: load_eICU(DATA_DIR, name, X.astype(float), outcome="in_hospital_death")[0]
+eicu_xy = {
+    name: load_eICU(DATA_DIR, name, X.astype(float), outcome="in_hospital_death")
     for name, X in culprit.items()
+}
+eicu = {name: xy[0] for name, xy in eicu_xy.items()}
+# Outcomes: CULPRIT-SHOCK 30-day death, eICU in-hospital death
+outcome = {
+    "CULPRIT-SHOCK": {name: model_cohort(patient_info, name)[ENDPOINT].to_numpy() for name in culprit},
+    "eICU": {name: xy[1] for name, xy in eicu_xy.items()},
 }
 # Features that enter the models (variance filter on CULPRIT-SHOCK)
 in_model = set(remove_low_variance_features(culprit["Admission"].astype(float), VARIANCE_THS).columns) | set(
@@ -97,6 +106,25 @@ n_text = (f"CULPRIT-SHOCK: {len(culprit['Admission'])} patients ({len(culprit['F
 )
 print(n_text)
 print(table.loc[:, ["feature", "in model", "CULPRIT % missing", "eICU % missing", "SMD"]].to_string())
+
+# %% By outcome (supplementary tables of patient characteristics)
+sections = []
+for cohort_name, data in (("CULPRIT-SHOCK", culprit), ("eICU", eicu)):
+    for name, features in [("Admission", admission_features), ("Full", day1_features)]:
+        y = outcome[cohort_name][name]
+        t = outcome_summary(data[name], y, features, MIN_GROUP)
+        t.insert(1, "label", t["feature"].map(labels))
+        t.insert(2, "in model", t["feature"].isin(in_model).map({True: "yes", False: "no"}))
+        group = "all patients" if name == "Admission" else "alive at 24 h"
+        sections.append(
+            f"## {cohort_name}, {'admission' if name == 'Admission' else '24 h'} features ({group}): "
+            f"{int((y == 0).sum())} alive, {int((y == 1).sum())} died\n\n" + markdown(t)
+        )
+(save_dir / "features_by_outcome.md").write_text(
+    "# Features by outcome\n\nCULPRIT-SHOCK: 30-day death; eICU: in-hospital death. "
+    "Binary: n positive (%); continuous: median [Q1, Q3]; missing: n (% of the group).\n\n"
+    + "\n\n".join(sections) + "\n"
+)
 
 
 # %% Figures

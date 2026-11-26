@@ -84,16 +84,41 @@ class _RepetitionAUC:
         return numerator / (pos.sum(axis=1) * neg.sum(axis=1))
 
 
-def _auc_function(long: pd.DataFrame, patients: np.ndarray):
+class _RepetitionAP:
+    """
+    Average precision (area under the precision-recall curve, as
+    sklearn.metrics.average_precision_score) of one repetition for many
+    patient-weight vectors at once.
+    """
+
+    def __init__(self, patient_index: np.ndarray, prediction: np.ndarray, y: np.ndarray):
+        values, groups = np.unique(prediction, return_inverse=True)
+        self.patient_index = patient_index
+        self.positive = y == 1
+        self.groups = np.zeros((len(prediction), len(values)))
+        self.groups[np.arange(len(prediction)), groups] = 1.0
+
+    def __call__(self, weights: np.ndarray) -> np.ndarray:
+        """weights: (n_samples, n_patients) -> average precision per sample."""
+        w = weights[:, self.patient_index]
+        # Weighted positives / negatives per group of tied predictions, from the
+        # highest prediction down (one threshold per group)
+        pos = ((w * self.positive) @ self.groups)[:, ::-1]
+        neg = ((w * ~self.positive) @ self.groups)[:, ::-1]
+        tp, fp = np.cumsum(pos, axis=1), np.cumsum(neg, axis=1)
+        flagged = tp + fp
+        precision = np.divide(tp, flagged, out=np.zeros_like(tp), where=flagged > 0)
+        return np.sum(pos * precision, axis=1) / tp[:, -1]
+
+
+def _auc_function(long: pd.DataFrame, patients: np.ndarray, metric: type = _RepetitionAUC):
     position = pd.Series(np.arange(len(patients)), index=patients)
     long = long[long["patient_ID"].isin(position.index)]
     per_repetition = [
-        _RepetitionAUC(
-            position.loc[d["patient_ID"]].to_numpy(), d["prediction"].to_numpy(), d["y"].to_numpy()
-        )
+        metric(position.loc[d["patient_ID"]].to_numpy(), d["prediction"].to_numpy(), d["y"].to_numpy())
         for _, d in long.groupby("repetition")
     ]
-    return lambda weights: np.mean([auc(weights) for auc in per_repetition], axis=0)
+    return lambda weights: np.mean([value(weights) for value in per_repetition], axis=0)
 
 
 def _bootstrap_weights(n_patients: int, n_boot: int, rng: np.random.Generator) -> np.ndarray:
@@ -114,6 +139,29 @@ def bootstrap_auc(
         "n_patients": len(patients),
         "n_events": int(y.sum()),
         "AUC": point,
+        "CI_low": float(np.quantile(boots, alpha / 2)),
+        "CI_high": float(np.quantile(boots, 1 - alpha / 2)),
+    }
+
+
+def bootstrap_average_precision(
+    long: pd.DataFrame, n_boot: int = 2000, seed: int = 23, alpha: float = 0.05
+) -> dict:
+    """
+    Average precision (precision-recall AUC; mean over repetitions of the
+    pooled out-of-fold value) with a patient-level bootstrap percentile CI, as
+    bootstrap_auc. The prevalence is the value of a model without skill.
+    """
+    patients = np.sort(long["patient_ID"].unique())
+    ap = _auc_function(long, patients, _RepetitionAP)
+    point = float(ap(np.ones((1, len(patients))))[0])
+    boots = ap(_bootstrap_weights(len(patients), n_boot, np.random.default_rng(seed)))
+    y = long.drop_duplicates("patient_ID")["y"]
+    return {
+        "n_patients": len(patients),
+        "n_events": int(y.sum()),
+        "prevalence": float(y.mean()),
+        "AP": point,
         "CI_low": float(np.quantile(boots, alpha / 2)),
         "CI_high": float(np.quantile(boots, 1 - alpha / 2)),
     }
