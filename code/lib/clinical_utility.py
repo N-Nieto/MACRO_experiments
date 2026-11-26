@@ -64,6 +64,47 @@ def sensitivity_threshold(y: np.ndarray, prob: np.ndarray, target: float) -> flo
     return float(np.nextafter(positives[k - 1], -np.inf))
 
 
+# Thresholds selected in the development cohort (CULPRIT-SHOCK out-of-fold
+# predictions) and applied unchanged to eICU
+THRESHOLD_RULES = ["default (0.5)", "max. Youden", "80% sensitivity", "90% sensitivity"]
+
+
+def development_thresholds(y: np.ndarray, prob: np.ndarray) -> dict[str, float]:
+    """Threshold of every rule of THRESHOLD_RULES."""
+    return dict(zip(THRESHOLD_RULES, [
+        0.5, youden_threshold(y, prob), sensitivity_threshold(y, prob, 0.8), sensitivity_threshold(y, prob, 0.9),
+    ]))
+
+
+def eicu_operating_points(predictions: dict[str, pd.DataFrame], models: list[str], outcomes: list[str]) -> pd.DataFrame:
+    """
+    Operating points in eICU at the thresholds selected in CULPRIT-SHOCK, for
+    the predictions of lib.prediction_sources.load_predictions ("<model>" for
+    the CV predictions, "<model> (eICU, <outcome>)" for eICU). One row per
+    model, eICU outcome and threshold rule, with the sensitivity and
+    specificity of the same threshold in CULPRIT-SHOCK.
+    """
+    rows = []
+    for model in models:
+        if model not in predictions:
+            continue
+        dev = predictions[model]
+        y_dev, prob_dev = dev["y"].to_numpy(), dev["prediction"].to_numpy()
+        for outcome in outcomes:
+            ext = predictions.get(f"{model} (eICU, {outcome})")
+            if ext is None:
+                continue
+            for rule, t in development_thresholds(y_dev, prob_dev).items():
+                development = operating_point(y_dev, prob_dev, t)
+                validation = operating_point(ext["y"].to_numpy(), ext["prediction"].to_numpy(), t)
+                rows.append({
+                    "model": model, "eICU outcome": outcome, "threshold rule": rule, **validation,
+                    "CULPRIT sensitivity": development["sensitivity"],
+                    "CULPRIT specificity": development["specificity"],
+                })
+    return pd.DataFrame(rows)
+
+
 def net_benefit(y: np.ndarray, prob: np.ndarray, thresholds: np.ndarray) -> np.ndarray:
     """Net benefit of treating the patients with prob >= threshold."""
     y = np.asarray(y).astype(int)

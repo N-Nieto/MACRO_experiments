@@ -1,6 +1,6 @@
 """
 Saved predictions of every model, for the analyses that do not refit models
-(2-plotting/bootstrap_ci.py, plot_precision_recall.py, plot_eicu_operating_points.py).
+(2-plotting/bootstrap_ci.py, the table_*.py scripts and the figure scripts).
 
     CULPRIT-SHOCK CV  output/<model>_model/<model>_{predictions,y_true,patient_ID}.csv
                       output/scores/<score>_{predictions,y_true,patient_ID}.csv
@@ -15,6 +15,7 @@ repetition, prediction, y). Missing inputs are skipped with a message.
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from lib.bootstrap import read_fold_predictions, single_test_set
 from lib.eICU_processing import EICU_OUTCOMES
@@ -80,3 +81,21 @@ def load_predictions(names: list[str] | None = None) -> dict[str, pd.DataFrame]:
             d["prediction"].to_numpy(), d[label].astype(int).to_numpy(), d.index.to_numpy()
         )
     return predictions
+
+
+def load_admission_early_deaths() -> pd.DataFrame:
+    """
+    Admission-model CV predictions (long format) with the column early: 1 for
+    the patients who died on the admission day (Admission_severity.csv).
+    """
+    folder = OUTPUT_DIR / "Admission_model"
+    files = [*cv_files(folder, "Admission"), folder / "Admission_severity.csv"]
+    missing = [f.name for f in files if not f.exists()]
+    if missing:
+        raise SystemExit(f"Missing {missing}: run Admission_model_experiment.py first")
+    long = read_fold_predictions(*files[:3], n_splits=OUT_N_SPLITS)
+    # Same rows as read_fold_predictions: the non-missing predictions of each fold column
+    pred = pd.read_csv(files[0], index_col=0)
+    severity = pd.read_csv(files[3], index_col=0)
+    long["early"] = np.concatenate([severity.loc[pred[c].notna(), c].to_numpy() for c in pred.columns]).astype(int)
+    return long

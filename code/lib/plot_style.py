@@ -9,7 +9,13 @@ every figure also labels its lines directly and writes a table).
 import matplotlib.pyplot as plt
 
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600"]  # categorical slots 1-4
-MODEL_COLORS = {"Admission": SERIES[0], "Full": SERIES[1], "BOS,MA2": SERIES[2]}
+# One color per model or score in every figure; the benchmark scores are drawn
+# with dashed lines (secondary encoding)
+MODEL_COLORS = {
+    "Admission": SERIES[0], "Full": SERIES[1], "BOS,MA2": SERIES[2], "CLIP": SERIES[2], "SAPS II": SERIES[3],
+}
+COHORT_COLORS = {"CULPRIT-SHOCK": SERIES[0], "eICU": SERIES[1]}
+OUTCOME_COLORS = {"Alive": SERIES[0], "Expired": SERIES[1]}
 TEXT, TEXT_SECONDARY, GRID, REFERENCE = "#191919", "#666666", "#e6e6e6", "#8c8c8c"
 
 
