@@ -7,7 +7,7 @@ proxies), to check that the two cohorts are comparable before validating.
 Admission features: all patients of both cohorts. 24 h features: patients
 alive after 24 h (cohort of the Full model). Cohorts and panels:
 lib/cohort_plots.py; the figures are Supplementary Figures 6 and 7
-(2-plotting/sup6.py and sup7.py).
+(2-plotting/supp/sup6.py and sup7.py).
 
 Requires the preprocessed eICU cohort (eICU_extract_CS_patients.py).
 Outputs (output/data_checks/, aggregate values only):
