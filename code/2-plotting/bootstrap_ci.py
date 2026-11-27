@@ -21,6 +21,7 @@ to it for comparison.
 Outputs (output/tables/, aggregate values only): auc_ci.csv,
 auc_differences.csv, permutation_pvalues.csv, bootstrap_report.md
 """
+
 import sys
 from pathlib import Path
 
@@ -81,14 +82,18 @@ for name, long in predictions.items():
             n_repetitions=long["repetition"].nunique(),
         )
     rows.append(result)
-    print(f"{name}: AUC {result['AUC']:.3f} [{result['CI_low']:.3f}, {result['CI_high']:.3f}]")
+    print(
+        f"{name}: AUC {result['AUC']:.3f} [{result['CI_low']:.3f}, {result['CI_high']:.3f}]"
+    )
 auc_ci = pd.DataFrame(rows)
 
 # %% Paired differences
 rows = []
 for a, b in PAIRS:
     if a in predictions and b in predictions:
-        result = bootstrap_auc_difference(predictions[a], predictions[b], n_boot=n_boot, seed=RANDOM_STATE)
+        result = bootstrap_auc_difference(
+            predictions[a], predictions[b], n_boot=n_boot, seed=RANDOM_STATE
+        )
         rows.append({"model_a": a, "model_b": b, **result})
 auc_diff = pd.DataFrame(rows)
 
@@ -101,7 +106,9 @@ for model in ["Admission", "Full"]:
         continue
     permuted = pd.read_csv(file, index_col=0)
     permuted = permuted[permuted["Model"] == model]
-    permuted = permuted.drop_duplicates(subset=["Fold", "Random Permutation Number"], keep="first")
+    permuted = permuted.drop_duplicates(
+        subset=["Fold", "Random Permutation Number"], keep="first"
+    )
     null = permuted.groupby("Random Permutation Number")["AUC"].mean().to_numpy()
     observed = fold_auc_summary(predictions[model])["fold_AUC_mean"]
     rows.append(
@@ -134,22 +141,33 @@ lines = [
 for _, r in auc_ci.iterrows():
     folds = (
         f"{r['fold_AUC_mean']:.3f} [{r['fold_CI_low']:.3f}, {r['fold_CI_high']:.3f}]"
-        if "fold_AUC_mean" in r and pd.notna(r["fold_AUC_mean"]) else ""
+        if "fold_AUC_mean" in r and pd.notna(r["fold_AUC_mean"])
+        else ""
     )
     lines.append(
         f"| {r['model']} | {r['n_patients']} | {r['n_events']} | "
         f"{r['AUC']:.3f} [{r['CI_low']:.3f}, {r['CI_high']:.3f}] | {folds} |"
     )
-lines += ["", "## Paired AUC differences (same patients)", "",
-          "| A | B | patients | AUC A | AUC B | A - B [95% CI] | p |", "|---|---|---|---|---|---|---|"]
+lines += [
+    "",
+    "## Paired AUC differences (same patients)",
+    "",
+    "| A | B | patients | AUC A | AUC B | A - B [95% CI] | p |",
+    "|---|---|---|---|---|---|---|",
+]
 for _, r in auc_diff.iterrows():
     lines.append(
         f"| {r['model_a']} | {r['model_b']} | {r['n_patients']} | {r['AUC_a']:.3f} | {r['AUC_b']:.3f} | "
         f"{r['difference']:+.3f} [{r['CI_low']:+.3f}, {r['CI_high']:+.3f}] | {r['p_value']:.3f} |"
     )
 if len(perm):
-    lines += ["", "## Permutation tests", "", "| model | observed | permutations | null mean | null max | p |",
-              "|---|---|---|---|---|---|"]
+    lines += [
+        "",
+        "## Permutation tests",
+        "",
+        "| model | observed | permutations | null mean | null max | p |",
+        "|---|---|---|---|---|---|",
+    ]
     for _, r in perm.iterrows():
         lines.append(
             f"| {r['model']} | {r['observed_fold_AUC_mean']:.3f} | {r['n_permutations']} | "

@@ -4,20 +4,22 @@ documents a feature, so that as few values as possible are missing.
 
 Sources per feature (patterns in the dictionaries below):
 
-    comorbidities        pastHistory + diagnoses of the first 24 h (+ apachePredVar for diabetes)
+    comorbidities        pastHistory + diagnoses of the first 24 h (+ apachePredVar for diabetes,
+                         + home medications in admissionDrug for diabetes and dyslipidemia)
     STEMI, AF, AV block  diagnoses documented in the first 6 h (+ AF history, physical-exam rhythm)
     sinus rhythm         physical-exam rhythm; otherwise 0 if AF / AV block III, else 1
     resuscitation        defibrillation/CPR treatments (24 h before to 1 h after ICU admission),
                          cardiac-arrest diagnoses (first 6 h), APACHE admission diagnosis
     ventilation          respiratoryCare + ventilation treatments (first hour)
-    altered mental       physical exam (neurologic findings) or first GCS < 15
-    status               (physical exam or nurse charting, first hour)
-    cold extremities     physical exam (first hour)
+    altered mental       physical exam (neurologic findings), nursing assessment (level of
+    status               consciousness, orientation) or first GCS < 15 (physical exam or
+                         nurse charting), first hour
+    cold extremities     physical exam or nursing assessment (skin), first hour
     heart rate, BP       median of vitalPeriodic (invasive), vitalAperiodic (non-invasive),
                          nurse charting and physical-exam vitals, 24 h before to 30 min after
                          ICU admission; if none, 30 min to 2 h after admission
     catecholamines, RRT, events on the admission day or the next (calendar days 0-1, as
-    sepsis, VF, stroke   in CULPRIT-SHOCK): treatments, infusions, diagnoses
+    sepsis, VF, stroke   in CULPRIT-SHOCK): treatments, infusions, medication orders, diagnoses
     mechanical support   IABP, Impella/VAD, ECMO treatments (first 24 h)
 
 Binary features are 1 if any source documents them and 0 otherwise (absence of
@@ -104,6 +106,22 @@ DIAGNOSIS_PATTERNS = {  # on diagnosisstring: name -> (pattern, exclude, window)
 }
 
 CATECHOLAMINES = r"norepinephrine|epinephrine|dopamine|dobutamine|isoproterenol|levophed|adrenalin"
+# Medication orders (medication table) that are not systemic catecholamine
+# therapy: local anaesthetics with epinephrine, inhaled racemic epinephrine,
+# auto-injectors, eye drops; routes that are not intravenous
+MEDICATION_EXCLUDE = r"lidocaine|bupivacaine|articaine|prilocaine|racepinephrine|racemic|auto-?inject|epipen|ophth"
+NON_SYSTEMIC_ROUTE = (
+    r"inhal|nebul|topical|subcut|\bSC\b|\bSQ\b|\bIM\b|intramusc|endotrach|local|infiltr|intraderm|ophth|nasal"
+)
+# Epinephrine alone (without the other catecholamines) is also given as a bolus
+# during resuscitation: it counts only as an infusion (IV admixture, titrated or
+# continuous order, dose per minute or a diluted bag)
+EPINEPHRINE_ONLY = r"(?<!nor)epinephrine|adrenalin"
+OTHER_CATECHOLAMINES = r"norepinephrine|levophed|dopamine|dobutamine|isoproterenol"
+INFUSION = (
+    r"titrat|continu|infus|drip|mcg/kg/min|mcg/min|microgram"
+    r"|/ ?(50|100|125|250|500|1000) ?ml|\bin (NS|D5W|dextrose|sodium chloride)|premix"
+)
 
 TREATMENT_PATTERNS = {  # on treatmentstring: name -> (pattern, exclude, window)
     "had_base_cpr24h_yn": (
@@ -132,6 +150,42 @@ PHYSICAL_EXAM_PATTERNS = {  # on "physicalexampath/physicalexamvalue", first hou
     "had_sy_extremity_yn": (r"(extremit|skin).*(cold|cool|clammy|mottl|dusky|cyanot)", None),
 }
 
+# Nursing assessment (nurseAssessment), first hour, on
+# "celllabel|cellattribute = cellattributevalue", e.g.
+# "Skin Color/Temp|Skin Color/Temp = cool", "Neurologic|LOC = lethargic"
+NURSE_ASSESSMENT_ITEMS = r"skin|extremit|LOC|consciousness|mental|orientation"  # rows read
+NURSE_ASSESSMENT_PATTERNS = {
+    "had_sy_ams_yn": (
+        r"(LOC|consciousness|mental status)[^=]*= .*(letharg|obtund|stupor|coma|unrespons|somnolen|drowsy"
+        r"|confus|disorient|agitat|delir|arous|responds? (only )?to)"
+        r"|orientation[^=]*= .*(disorient|confus|not oriented|none|x ?[0-2]\b)",
+        r"sedat|paralyz|unable to (assess|evaluate)",
+    ),
+    "had_sy_extremity_yn": (r"(skin|extremit)[^=]*= .*\b(cold|cool|clammy|mottl|dusky|cyanot)", None),
+}
+# Orientation charted as one row per item ("to person", "to place", ...)
+ORIENTATION_ITEMS = ["person", "place", "time"]
+
+# Home medications (admissionDrug, on drugname) that document a chronic
+# condition. Statins are named one by one ("statin" would match nystatin);
+# the leading \b keeps e.g. "lopid" from matching clopidogrel.
+ADMISSION_DRUG_PATTERNS = {
+    "p_rf_dyslip_yn": (
+        r"\b(atorvastatin|simvastatin|rosuvastatin|pravastatin|lovastatin|fluvastatin|pitavastatin"
+        r"|lipitor|zocor|crestor|pravachol|mevacor|altoprev|lescol|livalo|vytorin|ezetimibe|zetia"
+        r"|fenofibr|tricor|trilipix|lofibra|gemfibrozil|lopid\b|niaspan)",
+        None,
+    ),
+    "p_rf_dm_yn": (
+        r"\b(insulin|metformin|glipizide|glyburide|glimepiride|glibenclamide|gliclazide|pioglitazone"
+        r"|rosiglitazone|sitagliptin|saxagliptin|linagliptin|alogliptin|exenatide|liraglutide|dulaglutide"
+        r"|canagliflozin|dapagliflozin|empagliflozin|repaglinide|nateglinide|acarbose|lantus|levemir"
+        r"|humalog|novolog|humulin|novolin|glucophage|januvia|janumet|actos\b|victoza|byetta|amaryl"
+        r"|glucotrol|invokana|farxiga|jardiance|tradjenta|onglyza)",
+        None,
+    ),
+}
+
 # nurseCharting (MIT-LCP eicu-code, Nurse Charting Table Hierarchy)
 NURSE_CHARTING_VITALS = {
     "Heart Rate": "heart_rate",
@@ -155,6 +209,8 @@ class SourceLog:
 
     patients: dict[tuple[str, str], set] = field(default_factory=dict)
     strings: dict[tuple[str, str], pd.Series] = field(default_factory=dict)
+    # all charted values of a source (patients per value), to check the patterns
+    values: dict[str, pd.Series] = field(default_factory=dict)
 
     def add(self, feature: str, source: str, ids: Iterable, strings: Iterable | None = None):
         """Record the patients (and, optionally, the matched string of each row)."""
@@ -166,6 +222,11 @@ class SourceLog:
             counts = pairs["string"].value_counts()  # patients per matched string
             previous = self.strings.get(key)
             self.strings[key] = counts if previous is None else previous.add(counts, fill_value=0)
+
+    def add_values(self, source: str, ids: Iterable, values: Iterable):
+        """Record every value charted in a source (patients per value)."""
+        pairs = pd.DataFrame({"id": list(ids), "value": list(values)}).drop_duplicates()
+        self.values[source] = pairs["value"].value_counts()
 
 
 def read_optional_table(
@@ -315,6 +376,86 @@ def infusion_flags(root_dir, patients: Iterable[int], admit_minute: pd.Series, l
     spec = {"cathecholamine_therapy": (CATECHOLAMINES, None)}
     keep = running & window
     return _flags(df[keep], df.loc[keep, "drugname"], spec, "infusionDrug", log)
+
+
+def medication_flags(root_dir, patients: Iterable[int], admit_minute: pd.Series, log: SourceLog) -> dict[str, set]:
+    """
+    Catecholamine orders (medication) started on calendar days 0-1: not
+    cancelled, not as needed (PRN), not by a non-systemic route; epinephrine
+    alone only as an infusion (see INFUSION). Orders are not administrations,
+    so infusionDrug and treatment remain the main sources.
+    """
+    df = read_optional_table(
+        root_dir, "medication",
+        ["patientunitstayid", "drugstartoffset", "drugname", "drugordercancelled", "prn", "routeadmin",
+         "frequency", "dosage", "drugivadmixture"],
+        patients,
+        row_filter=lambda c: text_match(c["drugname"], CATECHOLAMINES),
+    )
+    if df is None:
+        return {}
+    name = df["drugname"].fillna("").astype(str)
+    order = name + " " + df["dosage"].fillna("").astype(str) + " " + df["frequency"].fillna("").astype(str)
+    infusion = text_match(order, INFUSION) | df["drugivadmixture"].astype(str).str.strip().str.lower().eq("yes")
+    epinephrine_only = text_match(name, EPINEPHRINE_ONLY, OTHER_CATECHOLAMINES)
+    keep = (
+        ~df["drugordercancelled"].astype(str).str.strip().str.lower().eq("yes")
+        & ~df["prn"].astype(str).str.strip().str.lower().eq("yes")
+        & ~text_match(df["routeadmin"], NON_SYSTEMIC_ROUTE)
+        & (~epinephrine_only | infusion)
+        & in_window(df, "drugstartoffset", "day01", admit_minute)
+    )
+    spec = {"cathecholamine_therapy": (CATECHOLAMINES, MEDICATION_EXCLUDE)}
+    shown = name + " | " + df["frequency"].fillna("").astype(str)
+    return _flags(df[keep], shown[keep], spec, "medication", log)
+
+
+def admission_drug_flags(root_dir, patients: Iterable[int], log: SourceLog) -> dict[str, set]:
+    """Diabetes and dyslipidemia from the home medications (admissionDrug, any offset)."""
+    df = read_optional_table(root_dir, "admissionDrug", ["patientunitstayid", "drugname"], patients)
+    if df is None:
+        return {}
+    return _flags(df, df["drugname"], ADMISSION_DRUG_PATTERNS, "admissionDrug", log)
+
+
+def nurse_assessment_flags(root_dir, patients: Iterable[int], log: SourceLog) -> dict[str, set]:
+    """
+    Nursing assessment of the first hour (nurseAssessment): altered mental
+    status (level of consciousness, orientation) and cold, clammy or mottled
+    skin (NURSE_ASSESSMENT_PATTERNS). Patients oriented to fewer than 3 of
+    person, place and time in their first charted orientation are also
+    flagged as altered mental status, unless sedated at that assessment.
+    All charted values of these items are logged for the coverage report.
+    """
+    df = read_optional_table(
+        root_dir, "nurseAssessment",
+        ["patientunitstayid", "nurseassessoffset", "celllabel", "cellattribute", "cellattributevalue"],
+        patients,
+        row_filter=lambda c: c["nurseassessoffset"].between(EXAM_WINDOW[0] + 1, EXAM_WINDOW[1])
+        & text_match(c["celllabel"].fillna("").astype(str) + "|" + c["cellattribute"].fillna("").astype(str),
+                     NURSE_ASSESSMENT_ITEMS),
+    )
+    if df is None:
+        return {}
+    value = df["cellattributevalue"].fillna("").astype(str).str.strip()
+    text = df["celllabel"].fillna("").astype(str) + "|" + df["cellattribute"].fillna("").astype(str) + " = " + value
+    log.add_values("nurseAssessment (first hour)", df["patientunitstayid"], text)
+    flags = _flags(df, text, NURSE_ASSESSMENT_PATTERNS, "nurseAssessment", log)
+
+    # Orientation items of the first assessment that charts them
+    item = value.str.lower().str.extract(r"^to (person|place|time|situation)$")[0]
+    orientation = df.assign(item=item)[item.notna()]
+    first = orientation.groupby("patientunitstayid")["nurseassessoffset"].transform("min")
+    orientation = orientation[orientation["nurseassessoffset"] == first]
+    oriented = orientation[orientation["item"].isin(ORIENTATION_ITEMS)].groupby("patientunitstayid")["item"].nunique()
+    oriented = oriented.reindex(orientation["patientunitstayid"].unique(), fill_value=0)
+    sedated = df.loc[text_match(text, r"(LOC|consciousness)[^=]*= .*sedat"), ["patientunitstayid", "nurseassessoffset"]]
+    at_first = orientation.drop_duplicates("patientunitstayid").set_index("patientunitstayid")["nurseassessoffset"]
+    sedated_ids = sedated.merge(at_first.reset_index(), on=["patientunitstayid", "nurseassessoffset"])["patientunitstayid"]
+    ids = oriented.index[(oriented < len(ORIENTATION_ITEMS)) & ~oriented.index.isin(sedated_ids)]
+    log.add("had_sy_ams_yn", "nurseAssessment orientation (< 3 of person, place, time)", ids)
+    flags["had_sy_ams_yn"] = flags.get("had_sy_ams_yn", set()) | set(ids.tolist())
+    return flags
 
 
 def ventilation_flags(root_dir, patients: Iterable[int], log: SourceLog) -> dict[str, set]:
@@ -503,8 +644,11 @@ def extract_admission_flags(root_dir, patient_table: pd.DataFrame) -> tuple[pd.D
         diagnosis_flags(root_dir, ids, admit_minute, log),
         treatment_flags(root_dir, ids, admit_minute, log),
         infusion_flags(root_dir, ids, admit_minute, log),
+        medication_flags(root_dir, ids, admit_minute, log),
         ventilation_flags(root_dir, ids, log),
         apache_flags(root_dir, ids, patient_table, log),
+        admission_drug_flags(root_dir, ids, log),
+        nurse_assessment_flags(root_dir, ids, log),
     ]
     exam_flags, exam_measurements = physical_exam(root_dir, ids, log)
     sources.append(exam_flags)
@@ -562,6 +706,13 @@ def eicu_coverage_report(X: pd.DataFrame, log: SourceLog, features: list[str], m
     lines += ["", "## Matched eICU strings (patients)", ""]
     for (feature, source), counts in sorted(log.strings.items()):
         lines.append(f"### {feature} - {source}")
+        for string, n in counts.sort_values(ascending=False).items():
+            lines.append(f"- `{string}`: {count(int(n))}")
+        lines.append("")
+    if log.values:
+        lines += ["## All charted values (patients), to check the patterns", ""]
+    for source, counts in sorted(log.values.items()):
+        lines.append(f"### {source}")
         for string, n in counts.sort_values(ascending=False).items():
             lines.append(f"- `{string}`: {count(int(n))}")
         lines.append("")
