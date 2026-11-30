@@ -35,7 +35,7 @@ GROUP = {"Admission": "all patients", "Full": "alive at 24 h"}
 class Cohorts:
     culprit: dict[str, pd.DataFrame]  # "Admission" (all patients) and "Full" (alive at 24 h)
     eicu: dict[str, pd.DataFrame]
-    # CULPRIT-SHOCK: 30-day death; eICU: in-hospital death
+    # CULPRIT-SHOCK: 30-day death; eICU: death in hospital within 30 days
     outcome: dict[str, dict[str, np.ndarray]]
     # Features not in the models (CULPRIT-SHOCK, lib.experiment_config.filter_features) and why
     excluded: dict[str, str]
@@ -69,7 +69,7 @@ def load_cohorts() -> Cohorts:
         "Full": get_data_from_features(model_cohort(patient_info, "Full"), get_features("24hs")),
     }
     eicu_xy = {
-        name: load_eICU(DATA_DIR, name, X.astype(float), outcome="in_hospital_death") for name, X in culprit.items()
+        name: load_eICU(DATA_DIR, name, X.astype(float)) for name, X in culprit.items()
     }
     # Same filters as lib.experiment_config.filter_features, keeping the reason of each exclusion
     reasons, kept = {}, set()

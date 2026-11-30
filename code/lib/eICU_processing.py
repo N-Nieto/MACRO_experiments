@@ -15,62 +15,47 @@ def eICU_filter_CS_patients(data, CICU=True):
 
 MINUTES_PER_DAY = 1440
 
-# Outcome labels available for the eICU validation cohort. eICU has no
-# follow-up after hospital discharge, so 30-day mortality cannot be observed
-# directly; the "_30d_" labels count in-hospital deaths within 30 days and
-# treat patients discharged alive (or dying in hospital after day 30) as
-# survivors.
-EICU_OUTCOMES = {
-    "in_hospital_death": "Died before hospital discharge (hospitaldischargestatus)",
-    "in_hospital_death_30d_icu": "Died in hospital within 30 days of ICU admission",
-    "in_hospital_death_30d_hospital": "Died in hospital within 30 days of hospital admission",
-    "icu_death": "Died before ICU discharge (unitdischargestatus)",
-}
+# Outcome of the eICU validation cohort: death within 30 days of admission, as
+# the 30-day mortality of CULPRIT-SHOCK (counted from randomization at
+# admission). eICU has no follow-up after hospital discharge, so only deaths in
+# hospital are observed: patients discharged alive (or dying in hospital after
+# day 30) are survivors. Time zero is the admission to the cardiac ICU, the
+# start of the 24-hour window of the Full-model features.
+EICU_OUTCOME = "death_30d"
+EICU_OUTCOME_DESCRIPTION = "Died in hospital within 30 days of ICU admission"
 
 
 def eicu_outcomes(patients: pd.DataFrame) -> pd.DataFrame:
     """
-    Build all eICU outcome labels plus the early-death flag.
+    Build the eICU outcome label and the early-death flag.
 
     Expects the columns returned by load_eicu_patient_information (statuses
     already mapped to 0/1). For patients who died in hospital, the hospital
-    discharge offset is the time of death.
+    discharge offset (minutes from ICU admission) is the time of death.
 
     Returns:
-        pd.DataFrame indexed by patientunitstayid with one 0/1 column per key
-        of EICU_OUTCOMES (NaN when the status is unknown), plus
-        ``death_within_24h`` (died in hospital < 24 h after ICU admission,
-        the equivalent of the 90 CULPRIT-SHOCK early deaths excluded from the
-        Full model) and ``days_icu_admission_to_hospital_discharge``.
+        pd.DataFrame indexed by patientunitstayid with the 0/1 columns
+        ``EICU_OUTCOME`` and ``death_within_24h`` (died in hospital < 24 h
+        after ICU admission, the equivalent of the 90 CULPRIT-SHOCK early
+        deaths excluded from the Full model), NaN when the status or the time
+        of death is unknown, and ``days_icu_admission_to_hospital_discharge``.
     """
     df = patients.set_index("patientunitstayid")
     if not df.index.is_unique:
         raise ValueError("eicu_outcomes expects one row per patientunitstayid")
     died = df["hospitaldischargestatus"]
-    # Minutes from ICU admission / hospital admission to hospital discharge
-    # (= time of death for patients who died in hospital)
-    min_from_icu = df["hospitaldischargeoffset"]
-    min_from_hosp = df["hospitaldischargeoffset"] - df["hospitaladmitoffset"]
+    minutes = df["hospitaldischargeoffset"]
 
-    def died_within(minutes: pd.Series, limit: float, inclusive: bool) -> pd.Series:
+    def died_within(limit: float, inclusive: bool) -> pd.Series:
         in_time = minutes <= limit if inclusive else minutes < limit
         label = ((died == 1) & in_time).astype(float)
         # Unknown status, or death with unknown time -> unknown label
         return label.mask(died.isna() | ((died == 1) & minutes.isna()))
 
     out = pd.DataFrame(index=df.index)
-    out["in_hospital_death"] = died.astype(float)
-    out["in_hospital_death_30d_icu"] = died_within(
-        min_from_icu, 30 * MINUTES_PER_DAY, inclusive=True
-    )
-    out["in_hospital_death_30d_hospital"] = died_within(
-        min_from_hosp, 30 * MINUTES_PER_DAY, inclusive=True
-    )
-    out["icu_death"] = df["unitdischargestatus"].astype(float)
-    out["death_within_24h"] = died_within(
-        min_from_icu, MINUTES_PER_DAY, inclusive=False
-    )
-    out["days_icu_admission_to_hospital_discharge"] = min_from_icu / MINUTES_PER_DAY
+    out[EICU_OUTCOME] = died_within(30 * MINUTES_PER_DAY, inclusive=True)
+    out["death_within_24h"] = died_within(MINUTES_PER_DAY, inclusive=False)
+    out["days_icu_admission_to_hospital_discharge"] = minutes / MINUTES_PER_DAY
     return out
 
 

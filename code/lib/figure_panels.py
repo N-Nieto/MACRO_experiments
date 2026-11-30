@@ -22,6 +22,7 @@ from lib.figures import (
 )
 from lib.learning_curve import summarize_learning_curve
 from lib.plot_style import OUTCOME_COLORS
+from lib.prediction_sources import eicu_name
 from matplotlib.cm import ScalarMappable
 from sklearn.metrics import average_precision_score, precision_recall_curve, roc_curve
 
@@ -113,28 +114,36 @@ def shap_clustering(model: str, max_display: int, cutoff: float = 0.8):
     return plt.gcf()
 
 
-def shap_waterfall(model: str, outcome: int, row: int, max_display: int):
+def shap_waterfall(model: str, outcome: int, max_display: int):
     """
-    Waterfall plot of one patient with the given 30-day outcome (0 Alive, 1
-    Expired) that the model classified correctly (SHAP output f(x) on the
-    right side of 0). ``row`` (position in X) is used when it fits, else a
-    random such patient (seed RANDOM_STATE) is chosen and printed.
+    Waterfall plot of a typical patient with the given 30-day outcome (0
+    Alive, 1 Expired) that the model classified correctly (SHAP output f(x)
+    on the right side of 0): among those patients, the ones with the fewest
+    missing feature values, and among them the one whose output is closest to
+    their median. The same rule is used for every panel. The max_display - 1
+    features with the largest absolute SHAP values are shown; the others are
+    summed in one bar ("N other features"). The chosen patient, its feature
+    values and its contributions are printed (for the caption; single-patient
+    values, keep the log local).
     """
     explanation, X, y = load_shap(model)
     output = np.asarray(explanation.base_values) + np.asarray(explanation.values).sum(axis=1)  # log-odds of death
     correct = np.flatnonzero((y.to_numpy() == outcome) & ((output > 0) == (outcome == 1)))
-    if row not in correct:
-        chosen = int(np.random.default_rng(RANDOM_STATE).choice(correct))
-        print(f"row {row} is not a correctly classified {'Expired' if outcome else 'Alive'} patient; using row {chosen}")
-        row = chosen
-    print(f"{model} model, row {row} of the SHAP data (index {X.index[row]}): outcome {outcome}, "
-          f"f(x) = {output[row]:.2f}, probability {1 / (1 + np.exp(-output[row])):.2f}")
-    print(X.iloc[row].to_string())
+    n_missing = X.iloc[correct].isna().sum(axis=1).to_numpy()
+    candidates = correct[n_missing == n_missing.min()]
+    row = int(candidates[np.argmin(np.abs(output[candidates] - np.median(output[candidates])))])
+    label = "Expired" if outcome else "Alive"
+    print(f"{model} model: {len(correct)} correctly classified {label} patients, {len(candidates)} with "
+          f"{n_missing.min()} missing feature values (the fewest)")
+    print(f"Chosen: row {row} of the SHAP data (index {X.index[row]}), f(x) = {output[row]:.2f} "
+          f"(probability {1 / (1 + np.exp(-output[row])):.2f}), E[f(X)] = {float(np.asarray(explanation.base_values)[row]):.2f}")
+    contributions = pd.DataFrame({"value": X.iloc[row], "SHAP": np.asarray(explanation.values)[row]})
+    print(contributions.reindex(contributions["SHAP"].abs().sort_values(ascending=False).index).to_string())
     shap.plots.waterfall(explanation[row], max_display=max_display, show=False)
     return plt.gcf()
 
 
-# %% Decision curves (Figure 6, Supplementary Figure 10)
+# %% Decision curves (Figure 6)
 def decision_curve(long: pd.DataFrame, title: str):
     """
     Net benefit of the model (prob >= threshold; averaged over the test folds
@@ -172,10 +181,10 @@ def decision_curve(long: pd.DataFrame, title: str):
 MARKERS = {"default (0.5)": "o", "max. Youden": "s", "80% sensitivity": "^", "90% sensitivity": "D"}
 
 
-def eicu_operating_points_roc(predictions: dict[str, pd.DataFrame], model: str, outcome: str):
+def eicu_operating_points_roc(predictions: dict[str, pd.DataFrame], model: str):
     """eICU ROC curve with the operating points at the thresholds selected in CULPRIT-SHOCK."""
-    ext = predictions[f"{model} (eICU, {outcome})"]
-    table = eicu_operating_points(predictions, [model], [outcome])
+    ext = predictions[eicu_name(model)]
+    table = eicu_operating_points(predictions, [model])
     fpr, tpr, _ = roc_curve(ext["y"], ext["prediction"])
     fig, ax = plt.subplots(figsize=(15, 15))
     ax.plot(fpr, tpr, lw=2, label=f"{model_label(model)} (eICU)")

@@ -1,16 +1,19 @@
 """
-Patient-level bootstrap confidence intervals for the AUC of cross-validated
-(repeated k-fold) and external-validation predictions.
+Patient-level bootstrap confidence intervals of the performance metrics of
+cross-validated (repeated k-fold) and external-validation predictions.
 
 For repeated k-fold CV, each repetition gives one out-of-fold prediction per
-patient. The AUC of a model is the mean over repetitions of the AUC of the
-pooled out-of-fold predictions. Bootstrap samples resample patients (with
-replacement) and apply the same patient weights to every repetition, so the
+patient. A metric of a model (AUC, average precision, or a metric at a
+threshold: balanced accuracy, F1, sensitivity, specificity, predictive values)
+is the mean over repetitions of the metric of the pooled out-of-fold
+predictions. Bootstrap samples resample patients (with replacement, as many as
+in the cohort) and apply the same patient weights to every repetition, so the
 interval reflects the uncertainty due to the finite cohort rather than the
-fold-to-fold spread. Paired comparisons use the same resampled patients for
-both models.
+fold-to-fold spread. The same seed gives the same resampled patients for every
+metric.
 """
 
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -111,13 +114,17 @@ class _RepetitionAP:
         return np.sum(pos * precision, axis=1) / tp[:, -1]
 
 
-def _auc_function(long: pd.DataFrame, patients: np.ndarray, metric: type = _RepetitionAUC):
+def _per_repetition(long: pd.DataFrame, patients: np.ndarray, metric: Callable) -> list:
+    """metric(patient_index, rows) of every repetition, rows restricted to the given patients."""
     position = pd.Series(np.arange(len(patients)), index=patients)
     long = long[long["patient_ID"].isin(position.index)]
-    per_repetition = [
-        metric(position.loc[d["patient_ID"]].to_numpy(), d["prediction"].to_numpy(), d["y"].to_numpy())
-        for _, d in long.groupby("repetition")
-    ]
+    return [metric(position.loc[d["patient_ID"]].to_numpy(), d) for _, d in long.groupby("repetition")]
+
+
+def _auc_function(long: pd.DataFrame, patients: np.ndarray, metric: type = _RepetitionAUC):
+    per_repetition = _per_repetition(
+        long, patients, lambda index, d: metric(index, d["prediction"].to_numpy(), d["y"].to_numpy())
+    )
     return lambda weights: np.mean([value(weights) for value in per_repetition], axis=0)
 
 
@@ -167,34 +174,124 @@ def bootstrap_average_precision(
     }
 
 
-def bootstrap_auc_difference(
-    long_a: pd.DataFrame,
-    long_b: pd.DataFrame,
+def _ratio(numerator: np.ndarray, denominator: np.ndarray) -> np.ndarray:
+    """numerator / denominator, NaN where the denominator is 0."""
+    return np.divide(numerator, denominator, out=np.full(np.shape(numerator), np.nan), where=denominator > 0)
+
+
+def bootstrap_weighted_sums(
+    long: pd.DataFrame,
+    columns: list[str],
+    statistics: Callable[[dict[str, np.ndarray]], dict[str, np.ndarray]],
     n_boot: int = 2000,
     seed: int = 23,
     alpha: float = 0.05,
-) -> dict:
+) -> pd.DataFrame:
     """
-    Paired AUC difference (a - b) on the patients predicted by both models,
-    with a percentile CI and a two-sided bootstrap p-value.
+    Statistics computed from patient-weighted sums of per-row values (e.g.
+    the cells of a confusion matrix), with a patient-level bootstrap
+    percentile CI. In every repetition, the sums of ``columns`` over the
+    pooled out-of-fold rows are passed to ``statistics`` (dict column -> sums,
+    one value per weight vector), which returns dict name -> values; each
+    statistic is averaged over the repetitions. The point estimate uses unit
+    weights. Same resampled patients as bootstrap_auc for the same seed.
+
+    Returns one row per statistic: statistic, value, CI_low, CI_high,
+    n_patients, n_events.
     """
-    patients = np.intersect1d(long_a["patient_ID"].unique(), long_b["patient_ID"].unique())
-    auc_a = _auc_function(long_a, patients)
-    auc_b = _auc_function(long_b, patients)
-    ones = np.ones((1, len(patients)))
-    point_a, point_b = float(auc_a(ones)[0]), float(auc_b(ones)[0])
-    weights = _bootstrap_weights(len(patients), n_boot, np.random.default_rng(seed))
-    diff = auc_a(weights) - auc_b(weights)
-    p_value = min(1.0, 2 * min(np.mean(diff <= 0), np.mean(diff >= 0)))
+    patients = np.sort(long["patient_ID"].unique())
+    per_repetition = _per_repetition(long, patients, lambda index, d: (index, d[columns].to_numpy(dtype=float)))
+    weights = np.vstack([np.ones((1, len(patients))), _bootstrap_weights(len(patients), n_boot, np.random.default_rng(seed))])
+    values = [statistics(dict(zip(columns, (weights[:, index] @ x).T))) for index, x in per_repetition]
+    y = long.drop_duplicates("patient_ID")["y"]
+    rows = []
+    for name in values[0]:
+        mean = np.mean([v[name] for v in values], axis=0)
+        boots = mean[1:][~np.isnan(mean[1:])]
+        rows.append({
+            "statistic": name,
+            "value": float(mean[0]),
+            "CI_low": float(np.quantile(boots, alpha / 2)) if len(boots) else np.nan,
+            "CI_high": float(np.quantile(boots, 1 - alpha / 2)) if len(boots) else np.nan,
+            "n_patients": len(patients),
+            "n_events": int(y.sum()),
+        })
+    return pd.DataFrame(rows)
+
+
+# Metrics at a threshold, as lib.ml_utils.compute_results (classified as
+# Expired when prob > threshold), plus the predictive values
+THRESHOLD_METRICS = ["Balanced ACC", "F1", "Sensitivity", "Specificity", "PPV", "NPV"]
+
+
+def threshold_metrics(tp: np.ndarray, fp: np.ndarray, fn: np.ndarray, tn: np.ndarray) -> dict[str, np.ndarray]:
+    """THRESHOLD_METRICS from the (weighted) cells of the confusion matrix; NaN when undefined."""
+    sensitivity = _ratio(tp, tp + fn)
+    specificity = _ratio(tn, tn + fp)
     return {
-        "n_patients": len(patients),
-        "AUC_a": point_a,
-        "AUC_b": point_b,
-        "difference": point_a - point_b,
-        "CI_low": float(np.quantile(diff, alpha / 2)),
-        "CI_high": float(np.quantile(diff, 1 - alpha / 2)),
-        "p_value": float(p_value),
+        "Balanced ACC": (sensitivity + specificity) / 2,
+        "F1": _ratio(2 * tp, 2 * tp + fp + fn),
+        "Sensitivity": sensitivity,
+        "Specificity": specificity,
+        "PPV": _ratio(tp, tp + fp),
+        "NPV": _ratio(tn, tn + fn),
     }
+
+
+def bootstrap_threshold_metrics(
+    long: pd.DataFrame, threshold: float = 0.5, n_boot: int = 2000, seed: int = 23, alpha: float = 0.05
+) -> pd.DataFrame:
+    """
+    THRESHOLD_METRICS at a threshold (mean over repetitions of the value of the
+    pooled out-of-fold predictions) with patient-level bootstrap percentile
+    CIs (bootstrap_weighted_sums).
+    """
+    flagged = long["prediction"].to_numpy() > threshold
+    died = long["y"].to_numpy() == 1
+    cells = {"tp": flagged & died, "fp": flagged & ~died, "fn": ~flagged & died, "tn": ~flagged & ~died}
+    table = bootstrap_weighted_sums(
+        long.assign(**cells), list(cells), lambda s: threshold_metrics(**s), n_boot, seed, alpha
+    )
+    return table.assign(threshold=threshold)
+
+
+def bootstrap_subgroup_flags(
+    long: pd.DataFrame, threshold: float = 0.5, n_boot: int = 2000, seed: int = 23, alpha: float = 0.05
+) -> pd.DataFrame:
+    """
+    For predictions with the column early (1 for the patients who died early,
+    e.g. on the admission day): the proportion classified as Expired (prob >
+    threshold) among early deaths, later deaths, all deaths and survivors
+    (false-positive rate), the positive and negative predictive values and the
+    proportion of all patients classified as Expired, with patient-level
+    bootstrap percentile CIs (bootstrap_weighted_sums). The numbers of
+    patients per group are in the columns n_early_deaths, n_later_deaths and
+    n_survivors.
+    """
+    flagged = long["prediction"].to_numpy() > threshold
+    died = long["y"].to_numpy() == 1
+    early = long["early"].to_numpy().astype(int) == 1
+    groups = {"early_deaths": early, "later_deaths": died & ~early, "all_deaths": died, "survivors": ~died}
+    columns = {f"flagged_{g}": flagged & m for g, m in groups.items()} | groups
+    columns |= {"flagged_died": flagged & died, "flagged": flagged, "not_flagged_survived": ~flagged & ~died,
+                "not_flagged": ~flagged, "all": np.ones(len(long), dtype=bool)}
+
+    def statistics(s: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+        return {f"flagged_{g}": _ratio(s[f"flagged_{g}"], s[g]) for g in groups} | {
+            "PPV": _ratio(s["flagged_died"], s["flagged"]),
+            "NPV": _ratio(s["not_flagged_survived"], s["not_flagged"]),
+            "flagged_all": _ratio(s["flagged"], s["all"]),
+        }
+
+    table = bootstrap_weighted_sums(long.assign(**columns), list(columns), statistics, n_boot, seed, alpha)
+    patients = long.drop_duplicates("patient_ID")
+    patient_died, patient_early = patients["y"].to_numpy() == 1, patients["early"].to_numpy().astype(int) == 1
+    return table.assign(
+        threshold=threshold,
+        n_early_deaths=int(patient_early.sum()),
+        n_later_deaths=int((patient_died & ~patient_early).sum()),
+        n_survivors=int((~patient_died).sum()),
+    )
 
 
 def fold_auc_summary(long: pd.DataFrame) -> dict:

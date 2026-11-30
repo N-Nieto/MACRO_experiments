@@ -2,7 +2,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from lib.eICU_processing import EICU_OUTCOMES
+from lib.eICU_processing import EICU_OUTCOME
 from lib.unit_harmonization import (
     ck_unit_harmonization,
     creatine_unit_harmonization,
@@ -394,11 +394,23 @@ def add_resusitation_24hs(patient_info: pd.DataFrame) -> pd.DataFrame:
     return patient_info
 
 
+def eicu_preprocessed_dir(data_dir: Path) -> Path:
+    """Folder of the preprocessed eICU cohort (written by eICU_extract_CS_patients.py)."""
+    return Path(data_dir) / "eicu-collaborative-research-database-2.0" / "preprocessed_MACRO"
+
+
+def load_eicu_outcomes(data_dir: Path) -> pd.DataFrame:
+    """
+    Outcome label and early-death flag of the preprocessed eICU cohort
+    (lib.eICU_processing.eicu_outcomes), indexed by patientunitstayid.
+    """
+    return pd.read_csv(eicu_preprocessed_dir(data_dir) / "outcomes_CICU.csv", index_col="patientunitstayid")
+
+
 def load_eICU(
     data_dir: Path,
     features: str,
     X_CULPRIT: pd.DataFrame,
-    outcome: str = "in_hospital_death",
     exclude_early_deaths: bool | None = None,
     match_pbnp_to_culprit: bool = False,
     tni_as_tnt_proxy: bool = True,
@@ -416,11 +428,6 @@ def load_eICU(
     X_CULPRIT : pd.DataFrame
         CULPRIT-SHOCK features the model was trained on; eICU columns are
         reordered to match (missing ones are NaN).
-    outcome : str
-        Label to use, one of lib.eICU_processing.EICU_OUTCOMES:
-        "in_hospital_death" (used in the submitted manuscript),
-        "in_hospital_death_30d_icu", "in_hospital_death_30d_hospital" or
-        "icu_death".
     exclude_early_deaths : bool | None
         Drop patients who died within 24 h of ICU admission. Default (None):
         True for "Full" (matching the CULPRIT-SHOCK Full-model cohort),
@@ -438,31 +445,25 @@ def load_eICU(
     Returns
     -------
     tuple[pd.DataFrame, np.ndarray]
-        X_eicu (indexed by patientunitstayid) and the 0/1 labels.
+        X_eicu (indexed by patientunitstayid) and the 0/1 labels
+        (lib.eICU_processing.EICU_OUTCOME, death within 30 days).
     """
     if features not in ("Admission", "Full"):
         raise ValueError(f"features must be 'Admission' or 'Full', got {features!r}")
-    if outcome not in EICU_OUTCOMES:
-        raise ValueError(f"outcome must be one of {list(EICU_OUTCOMES)}, got {outcome!r}")
     if exclude_early_deaths is None:
         exclude_early_deaths = features == "Full"
 
-    eicu_root = (
-        Path(data_dir) / "eicu-collaborative-research-database-2.0" / "preprocessed_MACRO"
-    )
     X_eicu = pd.read_csv(
-        eicu_root / f"X_{features}_CICU.csv", index_col="patientunitstayid"
+        eicu_preprocessed_dir(data_dir) / f"X_{features}_CICU.csv", index_col="patientunitstayid"
     )
-    outcomes = pd.read_csv(
-        eicu_root / "outcomes_CICU.csv", index_col="patientunitstayid"
-    ).loc[X_eicu.index]
+    outcomes = load_eicu_outcomes(data_dir).loc[X_eicu.index]
 
-    keep = outcomes[outcome].notna()
+    keep = outcomes[EICU_OUTCOME].notna()
     if exclude_early_deaths:
         keep &= outcomes["death_within_24h"] != 1
     print(
-        f"eICU {features}: {int(keep.sum())} patients, outcome '{outcome}' "
-        f"({int(outcomes.loc[keep, outcome].sum())} events)"
+        f"eICU {features}: {int(keep.sum())} patients, outcome '{EICU_OUTCOME}' "
+        f"({int(outcomes.loc[keep, EICU_OUTCOME].sum())} events)"
         + (", early deaths excluded" if exclude_early_deaths else "")
     )
 
@@ -479,7 +480,7 @@ def load_eICU(
 
     if match_pbnp_to_culprit and "pbnp" in X_eicu and "pbnp" in X_CULPRIT:
         X_eicu["pbnp"] = quantile_match(X_eicu["pbnp"], X_CULPRIT["pbnp"])
-    Y_eicu = outcomes.loc[keep, outcome].astype(int).to_numpy()
+    Y_eicu = outcomes.loc[keep, EICU_OUTCOME].astype(int).to_numpy()
 
     return X_eicu, Y_eicu
 

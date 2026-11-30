@@ -10,24 +10,13 @@ when prob >= threshold, as in the decision curve analysis of the manuscript.
 
 import numpy as np
 import pandas as pd
+from lib.bootstrap import bootstrap_threshold_metrics
+from lib.prediction_sources import eicu_name
 from sklearn.metrics import roc_curve
 
 
-def wilson_interval(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
-    """95% Wilson score interval of the proportion k / n (NaN if n = 0)."""
-    if n == 0:
-        return float("nan"), float("nan")
-    p = k / n
-    centre = (p + z**2 / (2 * n)) / (1 + z**2 / n)
-    half = z * np.sqrt(p * (1 - p) / n + z**2 / (4 * n**2)) / (1 + z**2 / n)
-    return float(max(0.0, centre - half)), float(min(1.0, centre + half))
-
-
 def operating_point(y: np.ndarray, prob: np.ndarray, threshold: float) -> dict:
-    """
-    Confusion matrix, sensitivity, specificity, positive and negative
-    predictive values (with 95% Wilson intervals) at one threshold.
-    """
+    """Confusion matrix, sensitivity, specificity, positive and negative predictive values at one threshold."""
     y = np.asarray(y).astype(int)
     flagged = np.asarray(prob, dtype=float) > threshold
     tp = int(np.sum(flagged & (y == 1)))
@@ -38,9 +27,7 @@ def operating_point(y: np.ndarray, prob: np.ndarray, threshold: float) -> dict:
            "TP": tp, "FP": fp, "TN": tn, "FN": fn}
     for name, k, n in [("sensitivity", tp, tp + fn), ("specificity", tn, tn + fp),
                        ("PPV", tp, tp + fp), ("NPV", tn, tn + fn)]:
-        low, high = wilson_interval(k, n)
         out[name] = k / n if n else float("nan")
-        out[f"{name}_low"], out[f"{name}_high"] = low, high
     return out
 
 
@@ -76,32 +63,36 @@ def development_thresholds(y: np.ndarray, prob: np.ndarray) -> dict[str, float]:
     ]))
 
 
-def eicu_operating_points(predictions: dict[str, pd.DataFrame], models: list[str], outcomes: list[str]) -> pd.DataFrame:
+def eicu_operating_points(
+    predictions: dict[str, pd.DataFrame], models: list[str], n_boot: int = 2000, seed: int = 23
+) -> pd.DataFrame:
     """
     Operating points in eICU at the thresholds selected in CULPRIT-SHOCK, for
     the predictions of lib.prediction_sources.load_predictions ("<model>" for
-    the CV predictions, "<model> (eICU, <outcome>)" for eICU). One row per
-    model, eICU outcome and threshold rule, with the sensitivity and
-    specificity of the same threshold in CULPRIT-SHOCK.
+    the CV predictions, "<model> (eICU)" for eICU). One row per model and
+    threshold rule, with 95% CIs of the eICU sensitivity, specificity and
+    predictive values (patient-level bootstrap, lib.bootstrap) and the
+    sensitivity and specificity of the same threshold in CULPRIT-SHOCK.
     """
     rows = []
     for model in models:
-        if model not in predictions:
+        dev, ext = predictions.get(model), predictions.get(eicu_name(model))
+        if dev is None or ext is None:
             continue
-        dev = predictions[model]
         y_dev, prob_dev = dev["y"].to_numpy(), dev["prediction"].to_numpy()
-        for outcome in outcomes:
-            ext = predictions.get(f"{model} (eICU, {outcome})")
-            if ext is None:
-                continue
-            for rule, t in development_thresholds(y_dev, prob_dev).items():
-                development = operating_point(y_dev, prob_dev, t)
-                validation = operating_point(ext["y"].to_numpy(), ext["prediction"].to_numpy(), t)
-                rows.append({
-                    "model": model, "eICU outcome": outcome, "threshold rule": rule, **validation,
-                    "CULPRIT sensitivity": development["sensitivity"],
-                    "CULPRIT specificity": development["specificity"],
-                })
+        for rule, t in development_thresholds(y_dev, prob_dev).items():
+            development = operating_point(y_dev, prob_dev, t)
+            validation = operating_point(ext["y"].to_numpy(), ext["prediction"].to_numpy(), t)
+            ci = bootstrap_threshold_metrics(ext, t, n_boot=n_boot, seed=seed).set_index("statistic")
+            for name, statistic in [("sensitivity", "Sensitivity"), ("specificity", "Specificity"),
+                                    ("PPV", "PPV"), ("NPV", "NPV")]:
+                validation[f"{name}_low"] = ci.loc[statistic, "CI_low"]
+                validation[f"{name}_high"] = ci.loc[statistic, "CI_high"]
+            rows.append({
+                "model": model, "threshold rule": rule, **validation,
+                "CULPRIT sensitivity": development["sensitivity"],
+                "CULPRIT specificity": development["specificity"],
+            })
     return pd.DataFrame(rows)
 
 
@@ -151,3 +142,19 @@ def subgroup_flag_rates(long: pd.DataFrame, threshold: float) -> pd.DataFrame:
             "n_survivors": int((~died).sum()),
         })
     return pd.DataFrame(rows)
+
+
+def ranges_above_defaults(
+    thresholds: np.ndarray, nb_model: np.ndarray, nb_all: np.ndarray
+) -> list[tuple[float, float]]:
+    """Threshold ranges (first, last) where the net benefit of the model is above treating all and treating none."""
+    better = np.asarray(nb_model) > np.maximum(nb_all, 0)
+    ranges, start = [], None
+    for i, b in enumerate(better):
+        if b and start is None:
+            start = i
+        if start is not None and (not b or i == len(better) - 1):
+            end = i if b else i - 1
+            ranges.append((float(thresholds[start]), float(thresholds[end])))
+            start = None
+    return ranges
