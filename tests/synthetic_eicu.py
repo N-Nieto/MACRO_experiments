@@ -104,6 +104,31 @@ def write_synthetic_eicu(folder: Path, n: int = 150, seed: int = 1) -> Path:
         "drugname": rng.choice(["Norepinephrine (mcg/min)", "Dobutamine (mcg/kg/min)", "Phenylephrine (mcg/min)"], n),
         "drugrate": rng.choice(["0", "5", "10"], n),
     }))
+    save("medication", pd.DataFrame({
+        "patientunitstayid": rows(n), "drugstartoffset": rng.integers(-60, 3000, n),
+        "drugname": rng.choice(["NOREPINEPHRINE 4 MG/250 ML NS", "EPINEPHrine 1 mg/10 mL SYRINGE",
+                                "DOBUTamine 250 mg/250 mL in D5W", "LIDOCAINE-EPINEPHRINE 1 %-1:100,000 IJ SOLN"], n),
+        "drugordercancelled": rng.choice(["No", "No", "Yes"], n), "prn": rng.choice(["No", "No", "Yes"], n),
+        "routeadmin": rng.choice(["IV", "INFILTRATION"], n), "frequency": rng.choice(["titrate", "Once", ""], n),
+        "dosage": "", "drugivadmixture": rng.choice(["Yes", "No"], n),
+    }))
+    save("admissionDrug", pd.DataFrame({
+        "patientunitstayid": rows(n),
+        "drugname": rng.choice(["ATORVASTATIN CALCIUM 40 MG PO TABS", "METFORMIN HCL 500 MG PO TABS", "LANTUS",
+                                "ASPIRIN 81 MG PO CHEW", "NYSTATIN"], n),
+    }))
+    na = []
+    for i in rows(n):
+        off = int(rng.integers(-30, 120))
+        path = "flowsheet|Flowsheet Cell Labels|Nursing Assessment"
+        na.append((i, off, f"{path}|Cardiovascular|Skin Color/Temp|Skin Color/Temp", "Skin Color/Temp", "Skin Color/Temp",
+                   rng.choice(["normal", "cool", "warm", "mottled"])))
+        na.append((i, off, f"{path}|Neurologic|Neurologic|LOC", "Neurologic", "LOC",
+                   rng.choice(["normal", "lethargic", "sedated"])))
+        for item in rng.choice(["to person", "to place", "to time"], int(rng.integers(1, 4)), replace=False):
+            na.append((i, off, f"{path}|Neurologic|Neurologic|Orientation", "Neurologic", "Orientation", item))
+    save("nurseAssessment", pd.DataFrame(na, columns=["patientunitstayid", "nurseassessoffset", "cellattributepath",
+                                                      "celllabel", "cellattribute", "cellattributevalue"]))
     save("respiratoryCare", pd.DataFrame({"patientunitstayid": rows(n // 3), "ventstartoffset": rng.integers(-100, 500, n // 3)}))
     save("apachePredVar", pd.DataFrame({"patientunitstayid": ids, "diabetes": rng.integers(0, 2, n)}))
     pe = []

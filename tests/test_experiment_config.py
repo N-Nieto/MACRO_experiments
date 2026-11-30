@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 from lib.data_load_utils import load_CULPRIT_data
-from lib.experiment_config import MAX_MISSING, get_model_data, get_params_optuna
+from lib.experiment_config import MAX_MISSING, get_model_data, get_params_optuna, selected_models
 from synthetic_data import write_synthetic_culprit
 
 
@@ -48,3 +48,13 @@ def test_features_above_max_missing_are_removed(patient_info):
     assert survivors.mean() > MAX_MISSING
     assert "renal_replacement_therapy" not in X.columns
     assert (X.isna().mean() <= MAX_MISSING).all()
+
+
+def test_selected_models(monkeypatch):
+    monkeypatch.delenv("MACRO_MODEL", raising=False)
+    assert selected_models() == ["Admission", "Full"]
+    monkeypatch.setenv("MACRO_MODEL", "Full")
+    assert selected_models() == ["Full"]
+    monkeypatch.setenv("MACRO_MODEL", "full")
+    with pytest.raises(SystemExit):
+        selected_models()

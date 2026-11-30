@@ -21,12 +21,13 @@ def write(folder, name, rows, columns):
 @pytest.fixture(scope="module")
 def mini_eicu(tmp_path_factory):
     d = tmp_path_factory.mktemp("eicu")
-    # Patient 1 admitted at 23:00 (offset 61 min = next calendar day), 2 at 08:00, 3 at 12:00
+    # Patient 1 admitted at 23:00 (offset 61 min = next calendar day), 2 at 08:00, 3 at 12:00;
+    # patients 4-6 (10:00) only have nursing assessments, home medications and medication orders
     patient = pd.DataFrame({
-        "patientunitstayid": [1, 2, 3],
-        "unitadmittime24": ["23:00:00", "08:00:00", "12:00:00"],
+        "patientunitstayid": [1, 2, 3, 4, 5, 6],
+        "unitadmittime24": ["23:00:00", "08:00:00", "12:00:00", "10:00:00", "10:00:00", "10:00:00"],
         "apacheadmissiondx": ["Shock, cardiogenic", "Cardiac arrest (with or without respiratory arrest)",
-                              "Infarction, acute myocardial (MI)"],
+                              "Infarction, acute myocardial (MI)"] + ["Shock, cardiogenic"] * 3,
     })
     write(d, "pastHistory", [
         (1, f"{PH}/Cardiovascular (R)/Congestive Heart Failure/CHF", "CHF"),
@@ -68,6 +69,38 @@ def mini_eicu(tmp_path_factory):
         (3, 30, "Dobutamine (mcg/kg/min)", "0"),  # rate 0 -> not running
         (3, 40, "Phenylephrine (mcg/min)", "50"),  # not a catecholamine
     ], ["patientunitstayid", "infusionoffset", "drugname", "drugrate"])
+    write(d, "medication", [
+        (4, 100, "NOREPINEPHRINE 4 MG/250 ML NS", "No", "No", "IV", "titrate", "", "Yes"),
+        (5, 30, "EPINEPHrine 1 mg/10 mL SYRINGE", "No", "No", "IV", "Once", "1 mg", "No"),  # bolus
+        (5, 30, "DOBUTamine 250 mg/250 mL in D5W", "Yes", "No", "IV", "titrate", "", "Yes"),  # cancelled
+        (5, 30, "LIDOCAINE-EPINEPHRINE 1 %-1:100,000 IJ SOLN", "No", "No", "INFILTRATION", "", "", "No"),
+        (5, 30, "DOPAMINE 400 MG/250 ML", "No", "Yes", "IV", "", "", "Yes"),  # PRN
+        (5, 3000, "NOREPINEPHRINE 4 MG/250 ML NS", "No", "No", "IV", "titrate", "", "Yes"),  # day 2
+        (6, 20, "EPINEPHrine 4 mg/250 mL NS", "No", "No", "IV", "titrate", "", "No"),  # infusion
+    ], ["patientunitstayid", "drugstartoffset", "drugname", "drugordercancelled", "prn", "routeadmin",
+        "frequency", "dosage", "drugivadmixture"])
+    write(d, "admissionDrug", [
+        (4, "ATORVASTATIN CALCIUM 40 MG PO TABS"), (4, "LANTUS"),
+        (5, "NYSTATIN"), (5, "CLOPIDOGREL 75 MG PO TABS"), (5, "LACTOSE-FREE FORMULA"),
+    ], ["patientunitstayid", "drugname"])
+    NA = "flowsheet|Flowsheet Cell Labels|Nursing Assessment"
+    write(d, "nurseAssessment", [
+        (4, 20, f"{NA}|Cardiovascular|Skin Color/Temp|Skin Color/Temp", "Skin Color/Temp", "Skin Color/Temp", "cool"),
+        (4, 20, f"{NA}|Neurologic|Neurologic|LOC", "Neurologic", "LOC", "lethargic"),
+        # sedated at the first orientation: not flagged
+        (5, 30, f"{NA}|Neurologic|Neurologic|LOC", "Neurologic", "LOC", "sedated"),
+        (5, 30, f"{NA}|Neurologic|Neurologic|Orientation", "Neurologic", "Orientation", "to person"),
+        (5, 30, f"{NA}|Cardiovascular|Skin Color/Temp|Skin Color/Temp", "Skin Color/Temp", "Skin Color/Temp", "warm"),
+        (5, 300, f"{NA}|Cardiovascular|Skin Color/Temp|Skin Color/Temp", "Skin Color/Temp", "Skin Color/Temp", "mottled"),  # too late
+        # oriented to 2 of 3 at the first assessment; fully oriented later
+        (6, 20, f"{NA}|Neurologic|Neurologic|LOC", "Neurologic", "LOC", "normal"),
+        (6, 20, f"{NA}|Neurologic|Neurologic|Orientation", "Neurologic", "Orientation", "to person"),
+        (6, 20, f"{NA}|Neurologic|Neurologic|Orientation", "Neurologic", "Orientation", "to place"),
+        (6, 50, f"{NA}|Neurologic|Neurologic|Orientation", "Neurologic", "Orientation", "to person"),
+        (6, 50, f"{NA}|Neurologic|Neurologic|Orientation", "Neurologic", "Orientation", "to place"),
+        (6, 50, f"{NA}|Neurologic|Neurologic|Orientation", "Neurologic", "Orientation", "to time"),
+    ], ["patientunitstayid", "nurseassessoffset", "cellattributepath", "celllabel", "cellattribute",
+        "cellattributevalue"])
     write(d, "respiratoryCare", [(3, 30)], ["patientunitstayid", "ventstartoffset"])
     write(d, "apachePredVar", [(1, 0), (2, 1), (3, 0)], ["patientunitstayid", "diabetes"])
     write(d, "physicalExam", [
@@ -115,12 +148,12 @@ def test_calendar_day():
 
 @pytest.mark.parametrize("feature, positives", [
     ("p_mh_hfail_yn", {1}),
-    ("p_rf_dm_yn", {1, 2, 3}),  # pastHistory NIDDM, apachePredVar, diagnosis
+    ("p_rf_dm_yn", {1, 2, 3, 4}),  # pastHistory NIDDM, apachePredVar, diagnosis, home insulin
     ("p_mh_renf_yn", {1, 2}),
     ("p_mh_dial_yn", {2}),  # "not currently dialyzed" excluded
     ("p_mh_stroke_yn", {2}),
     ("previous_heart_complications", {1}),
-    ("p_rf_dyslip_yn", {3}),
+    ("p_rf_dyslip_yn", {3, 4}),  # diagnosis; home statin (not nystatin, clopidogrel)
     ("p_rf_aht_yn", {3}),  # pulmonary hypertension excluded
     ("hpr_ecg_stemi_yn", {1}),  # NSTEMI excluded, patient 3 documented too late
     ("hpr_ecg_afib_y", {2}),
@@ -129,12 +162,15 @@ def test_calendar_day():
     ("had_base_mechvent_yn", {1, 3}),  # treatment; respiratoryCare (non-invasive excluded)
     ("hpe_proc_mechs_yn", {1}),  # IABP removal excluded
     ("renal_replacement_therapy", {3}),  # patient 1 dialysis on day 2
-    ("cathecholamine_therapy", {1, 2}),  # infusion; treatment (dobutamine rate 0, phenylephrine excluded)
+    # infusion; treatment; orders (not: dobutamine rate 0, phenylephrine, epinephrine bolus,
+    # cancelled, PRN, local anaesthetic, day 2); epinephrine infusion order
+    ("cathecholamine_therapy", {1, 2, 4, 6}),
     ("sepsis", {1}),  # day 1; patient 2 day 2; SIRS non-infectious excluded
     ("ventricular_fibrillation", {1, 3}),  # defibrillation on day 0 (before ICU admission); diagnosis
     ("stroke", {2}),
-    ("had_sy_ams_yn", {1, 2}),  # confused (first hour); GCS 13
-    ("had_sy_extremity_yn", {3}),
+    # confused (first hour); GCS 13; lethargic; oriented to 2 of 3 (5: sedated)
+    ("had_sy_ams_yn", {1, 2, 4, 6}),
+    ("had_sy_extremity_yn", {3, 4}),  # physical exam; nursing assessment (5: too late)
 ])
 def test_binary_features(mini_eicu, feature, positives):
     _, flags, _, _ = mini_eicu
@@ -144,8 +180,8 @@ def test_binary_features(mini_eicu, feature, positives):
 
 def test_sinus_rhythm(mini_eicu):
     _, flags, _, _ = mini_eicu
-    # 1: documented dysrhythmia; 2: AF -> 0; 3: documented sinus
-    assert flags["hpr_ecg_sinrhy_y"].to_dict() == {1: 0, 2: 0, 3: 1}
+    # 1: documented dysrhythmia; 2: AF -> 0; 3: documented sinus; 4-6: assumed sinus
+    assert flags["hpr_ecg_sinrhy_y"].to_dict() == {1: 0, 2: 0, 3: 1, 4: 1, 5: 1, 6: 1}
 
 
 def test_admission_vitals(mini_eicu):
@@ -178,6 +214,7 @@ def test_coverage_report_is_aggregate(mini_eicu):
     assert "| sepsis | <10 | <10 |" in report
     assert "| pbnp | not extracted | |" in report
     assert "sepsis with single organ dysfunction" in report  # matched strings listed
+    assert "Neurologic|LOC = sedated" in report  # all charted nursing-assessment values
     assert "patientunitstayid" not in report
 
 
