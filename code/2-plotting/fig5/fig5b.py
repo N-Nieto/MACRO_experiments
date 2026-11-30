@@ -1,12 +1,13 @@
 # %%
 """
-Figure 5b: waterfall plot of an Expired patient correctly classified by the
-Admission model (cross-validated SHAP values).
-
-ROW is the patient of the first submission (row of X_Admission.csv); if that
-patient is not a correctly classified Expired patient in this run, a random one
-is chosen (seed RANDOM_STATE). The chosen row and its feature values are
-printed (for the figure caption).
+Figure 5b: waterfall plot of a typical Expired patient correctly classified by
+the Admission model (cross-validated SHAP values): the 9 features with the
+largest contributions, the other 10 summed in one bar. Same patient selection
+and layout as Figure 5a (lib.figure_panels.shap_waterfall): among the
+correctly classified Expired patients with the fewest missing values, the one
+whose model output is closest to their median. The chosen patient, its
+feature values and contributions are printed (for the caption;
+single-patient values).
 
 Inputs: output/shap/Admission_model/
 Output: output/figures/fig5/fig5b.png
@@ -20,11 +21,10 @@ from lib.figures import save
 from lib.plot_style import use_style
 
 use_style()
-MAX_DISPLAY = 10  # shap default, as in the first submission
-ROW = 122
 OUTCOME = 1  # 30-day outcome: 0 Alive, 1 Expired
+MAX_DISPLAY = 10  # 9 features and one bar for the other 10 (same in Figure 5a)
 # %%
-fig = shap_waterfall("Admission", OUTCOME, ROW, MAX_DISPLAY)
+fig = shap_waterfall("Admission", OUTCOME, MAX_DISPLAY)
 save(fig, "fig5b")
 
 # %%
