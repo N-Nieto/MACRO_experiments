@@ -35,10 +35,6 @@ ensure_dir(save_dir)
 # eICU data root (folder containing eicu-collaborative-research-database-2.0),
 # same location as in eICU_extract_CS_patients.py
 eicu_data_dir = DATA_DIR
-# eICU label, one of lib.eICU_processing.EICU_OUTCOMES:
-# "in_hospital_death" (submitted manuscript), "in_hospital_death_30d_icu",
-# "in_hospital_death_30d_hospital", "icu_death"
-eicu_outcome = "in_hospital_death"
 # Same search space as the main experiment (lib/experiment_config.py)
 params_optuna = get_params_optuna("Admission")
 
@@ -48,7 +44,7 @@ X, Y, patient_ids = get_model_data(patient_info, "Admission")
 
 # Load eICU with the CULPRIT column names, THEN rename both for SHAP
 # (aligning after renaming left every eICU feature NaN)
-X_eicu, Y_test_eicu = load_eICU(eicu_data_dir, "Admission", X, outcome=eicu_outcome)
+X_eicu, Y_test_eicu = load_eICU(eicu_data_dir, "Admission", X)
 X = naming_for_shap(X)
 X_eicu = naming_for_shap(X_eicu)
 

@@ -1,6 +1,6 @@
 # %%
 """
-Learning curve of the Admission model (Reviewer 3, comment 6).
+Learning curve of the Admission model.
 
 Same cohort, features, search space and outer folds as Admission_model_experiment.py
 (first repetition of the repeated 10-fold CV). In every outer fold the

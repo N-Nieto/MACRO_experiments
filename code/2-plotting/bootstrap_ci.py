@@ -1,7 +1,7 @@
 # %%
 """
-95% confidence intervals of the AUC by patient-level bootstrap, paired AUC
-differences between models, and permutation-test p-values.
+95% confidence intervals by patient-level bootstrap of the AUC and of the
+metrics at the 0.5 threshold, and permutation-test p-values.
 
 Uses only the predictions saved by the other scripts (no model is refitted):
     CULPRIT-SHOCK CV  output/<model>_model/<model>_{predictions,y_true,patient_ID}.csv
@@ -9,17 +9,21 @@ Uses only the predictions saved by the other scripts (no model is refitted):
                       code/1-model_training/missing_value_analysis/output/missing_values/{predictions,y_true,patient_ID}_<model>_base_missing.csv
     eICU              output/eICU/<model>_model/<model>_eICU_predictions.csv
                       output/eICU/BOSMAN_eICU_predictions.csv
-                      (one entry per eICU label, from the y_<label> columns)
+                      (death within 30 days of ICU admission)
     permutation tests output/<model>_model/<model>_permutation_test.csv
 Missing inputs are skipped with a message.
 
-The CV AUC is the mean over CV repetitions of the AUC of the pooled
+Every CV metric is the mean over CV repetitions of the metric of the pooled
 out-of-fold predictions; the CI resamples patients (lib/bootstrap.py). The
-previous "CIs" (mean +/- 1.96 SD over the 100 test folds) are reported next
-to it for comparison.
+previous "CIs" of the AUC (mean +/- 1.96 SD over the 100 test folds) are
+reported next to it for comparison.
+
+Models are not compared with statistical tests: each model and score is
+evaluated in its own cohort (Admission model: all patients; Full model:
+patients alive at 24 h; scores: patients in whom they can be calculated).
 
 Outputs (output/tables/, aggregate values only): auc_ci.csv,
-auc_differences.csv, permutation_pvalues.csv, bootstrap_report.md
+threshold_metrics_ci.csv, permutation_pvalues.csv, bootstrap_report.md
 """
 
 import sys
@@ -31,10 +35,9 @@ import pandas as pd
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from lib.bootstrap import (
     bootstrap_auc,
-    bootstrap_auc_difference,
+    bootstrap_threshold_metrics,
     fold_auc_summary,
 )
-from lib.eICU_processing import EICU_OUTCOMES
 from lib.experiment_config import QUICK, RANDOM_STATE
 from lib.paths import OUTPUT_DIR, TABLES_DIR
 from lib.prediction_sources import load_predictions
@@ -44,27 +47,7 @@ from lib.utils import ensure_dir
 n_boot = 200 if QUICK else 2000
 save_dir = TABLES_DIR
 ensure_dir(save_dir)
-
-
-PAIRS = [
-    ("Full", "Admission"),
-    ("Full", "SAPS II"),
-    ("Full", "IABP-SHOCK II"),
-    ("Full", "CLIP"),
-    ("Full", "CardShock"),
-    ("Full", "Full (missingness only)"),
-    ("Admission", "SAPS II"),
-    ("Admission", "IABP-SHOCK II"),
-    ("Admission", "CLIP"),
-    ("Admission", "CardShock"),
-    ("Admission", "Admission (missingness only)"),
-]
-for outcome in EICU_OUTCOMES:
-    PAIRS += [
-        (f"Full (eICU, {outcome})", f"BOS,MA2 (eICU, {outcome})"),
-        (f"Admission (eICU, {outcome})", f"BOS,MA2 (eICU, {outcome})"),
-        (f"Full (eICU, {outcome})", f"Admission (eICU, {outcome})"),
-    ]
+THRESHOLD = 0.5
 
 # %% Load predictions (lib/prediction_sources.py)
 predictions = load_predictions()
@@ -87,15 +70,14 @@ for name, long in predictions.items():
     )
 auc_ci = pd.DataFrame(rows)
 
-# %% Paired differences
-rows = []
-for a, b in PAIRS:
-    if a in predictions and b in predictions:
-        result = bootstrap_auc_difference(
-            predictions[a], predictions[b], n_boot=n_boot, seed=RANDOM_STATE
-        )
-        rows.append({"model_a": a, "model_b": b, **result})
-auc_diff = pd.DataFrame(rows)
+# %% Metrics at the 0.5 threshold with bootstrap CI (same resampled patients)
+threshold_ci = pd.concat(
+    [
+        bootstrap_threshold_metrics(long, THRESHOLD, n_boot=n_boot, seed=RANDOM_STATE).assign(model=name)
+        for name, long in predictions.items()
+    ],
+    ignore_index=True,
+)
 
 # %% Permutation tests
 rows = []
@@ -125,7 +107,7 @@ perm = pd.DataFrame(rows)
 
 # %% Saving
 auc_ci.to_csv(save_dir / "auc_ci.csv", index=False)
-auc_diff.to_csv(save_dir / "auc_differences.csv", index=False)
+threshold_ci.to_csv(save_dir / "threshold_metrics_ci.csv", index=False)
 perm.to_csv(save_dir / "permutation_pvalues.csv", index=False)
 
 
@@ -150,16 +132,14 @@ for _, r in auc_ci.iterrows():
     )
 lines += [
     "",
-    "## Paired AUC differences (same patients)",
+    f"## Metrics at the {THRESHOLD} threshold [95% CI]",
     "",
-    "| A | B | patients | AUC A | AUC B | A - B [95% CI] | p |",
-    "|---|---|---|---|---|---|---|",
+    "| model | " + " | ".join(threshold_ci["statistic"].unique()) + " |",
+    "|---|" + "---|" * threshold_ci["statistic"].nunique(),
 ]
-for _, r in auc_diff.iterrows():
-    lines.append(
-        f"| {r['model_a']} | {r['model_b']} | {r['n_patients']} | {r['AUC_a']:.3f} | {r['AUC_b']:.3f} | "
-        f"{r['difference']:+.3f} [{r['CI_low']:+.3f}, {r['CI_high']:+.3f}] | {r['p_value']:.3f} |"
-    )
+for name, t in threshold_ci.groupby("model", sort=False):
+    cells = [f"{r['value']:.3f} [{r['CI_low']:.3f}, {r['CI_high']:.3f}]" for _, r in t.iterrows()]
+    lines.append(f"| {name} | " + " | ".join(cells) + " |")
 if len(perm):
     lines += [
         "",
