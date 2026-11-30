@@ -15,7 +15,7 @@ Outputs (output/data_checks/, aggregate values only):
         standardized mean difference (SMD) per feature
     features_by_outcome.md        per cohort, median [IQR] or n (%) and missing
         values n (%) for patients alive and dead (CULPRIT-SHOCK: 30-day death;
-        eICU: in-hospital death), for the supplementary tables
+        eICU: death in hospital within 30 days), for the supplementary tables
 """
 import sys
 from pathlib import Path
@@ -84,7 +84,7 @@ for cohort_name, data in (("CULPRIT-SHOCK", cohorts.culprit), ("eICU", cohorts.e
             f"{int((y == 0).sum())} alive, {int((y == 1).sum())} died\n\n" + markdown(t)
         )
 (save_dir / "features_by_outcome.md").write_text(
-    "# Features by outcome\n\nCULPRIT-SHOCK: 30-day death; eICU: in-hospital death. "
+    "# Features by outcome\n\nCULPRIT-SHOCK: 30-day death; eICU: death in hospital within 30 days. "
     "Binary: n positive (%); continuous: median [Q1, Q3]; missing: n (% of the group).\n\n"
     + "\n\n".join(sections) + "\n"
 )

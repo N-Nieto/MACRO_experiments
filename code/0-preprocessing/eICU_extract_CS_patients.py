@@ -23,7 +23,8 @@ from lib.eICU_data_loading import (
 )
 from lib.eICU_features import eicu_coverage_report, extract_admission_flags
 from lib.eICU_processing import (
-    EICU_OUTCOMES,
+    EICU_OUTCOME,
+    EICU_OUTCOME_DESCRIPTION,
     admission_name_matching,
     eicu_bnp_to_ntprobnp,
     eICU_filter_CS_patients,
@@ -72,13 +73,12 @@ lipid_positive = dyslipidemia.index[dyslipidemia["dyslipidemia"] == 1]
 source_log.add("p_rf_dyslip_yn", "lab (lipids before admission)", lipid_positive)
 flags.loc[flags.index.isin(lipid_positive), "p_rf_dyslip_yn"] = 1
 
-# %% Outcome labels (all options, see EICU_OUTCOMES) and the early-death flag
+# %% Outcome label (death within 30 days, see EICU_OUTCOME) and the early-death flag
 outcomes = eicu_outcomes(merge_data)
-print("eICU outcomes (events / patients with a known label):")
-for name, description in EICU_OUTCOMES.items():
-    n_events = int(outcomes[name].sum())
-    n_known = int(outcomes[name].notna().sum())
-    print(f"  {name}: {n_events} / {n_known}  ({description})")
+print(
+    f"eICU outcome {EICU_OUTCOME} ({EICU_OUTCOME_DESCRIPTION}): "
+    f"{int(outcomes[EICU_OUTCOME].sum())} events / {int(outcomes[EICU_OUTCOME].notna().sum())} patients"
+)
 print(
     "  died within 24 h of ICU admission (excluded for the Full model): "
     f"{int(outcomes['death_within_24h'].sum())}"

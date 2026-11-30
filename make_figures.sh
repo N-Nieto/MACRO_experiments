@@ -5,7 +5,7 @@
 #   bash make_figures.sh                  tables, then all figure panels
 #   bash make_figures.sh tables           only the tables   -> output/rev2/tables/
 #   bash make_figures.sh figures          only the figures  -> output/rev2/figures/
-#   bash make_figures.sh fig2 sup10       all panels of Figure 2 and of Supplementary Figure 10
+#   bash make_figures.sh fig2 sup8        all panels of Figure 2 and of Supplementary Figure 8
 #   bash make_figures.sh supp             all supplementary panels
 #   bash make_figures.sh fig2a sup9a      only these panels
 #   MACRO_QUICK=1 bash make_figures.sh    results of the quick run -> output_quick/rev2/
@@ -32,7 +32,7 @@ mkdir -p "$OUT/figures" "$LOGS"
 
 # Scripts of the tables, of all figures, of a folder (fig2, supp), of a panel
 # (fig2a -> fig2/fig2a.py, sup9a -> supp/sup9a.py) or of all panels of a
-# supplementary figure (sup10)
+# supplementary figure (sup8)
 scripts_of() {
     local name="${1%.py}"
     if [ "$name" = tables ]; then
