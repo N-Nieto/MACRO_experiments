@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from lib.data_load_utils import load_eICU
-from lib.eICU_processing import EICU_OUTCOMES, eicu_outcomes
+from lib.eICU_processing import EICU_OUTCOME, eicu_outcomes
 
 DAY = 1440
 
@@ -33,14 +33,10 @@ def _patients():
 
 def test_outcome_labels():
     out = eicu_outcomes(_patients())
-    assert set(EICU_OUTCOMES) <= set(out.columns)
-    col = lambda c: out[c].tolist()  # noqa: E731
     nan = np.nan
-    np.testing.assert_array_equal(col("in_hospital_death"), [0, 1, 1, 1, 1, nan, 1])
-    np.testing.assert_array_equal(col("in_hospital_death_30d_icu"), [0, 1, 1, 0, 1, nan, 1])
-    np.testing.assert_array_equal(col("in_hospital_death_30d_hospital"), [0, 1, 1, 0, 0, nan, 1])
-    np.testing.assert_array_equal(col("icu_death"), [0, 1, 1, 0, 0, nan, 1])
-    np.testing.assert_array_equal(col("death_within_24h"), [0, 1, 0, 0, 0, nan, 0])
+    # 30 days from ICU admission: patient 4 (day 40) survives, patient 5 (day 28) dies
+    np.testing.assert_array_equal(out[EICU_OUTCOME].tolist(), [0, 1, 1, 0, 1, nan, 1])
+    np.testing.assert_array_equal(out["death_within_24h"].tolist(), [0, 1, 0, 0, 0, nan, 0])
 
 
 def test_duplicate_stays_are_rejected():
@@ -72,7 +68,7 @@ def test_load_eicu_aligns_by_patient_and_columns(eicu_dir):
     assert X["not_in_eicu"].isna().all()
     # unknown status (patient 6) removed, early death (2) kept for Admission
     assert sorted(X.index) == [1, 2, 3, 4, 5, 7]
-    expected = eicu_outcomes(_patients()).loc[X.index, "in_hospital_death"]
+    expected = eicu_outcomes(_patients()).loc[X.index, EICU_OUTCOME]
     np.testing.assert_array_equal(y, expected.to_numpy())
 
 
@@ -84,12 +80,10 @@ def test_full_excludes_early_deaths_by_default(eicu_dir):
     assert 2 in X.index
 
 
-def test_alternative_outcome_and_validation(eicu_dir):
+def test_30_day_outcome_and_validation(eicu_dir):
     X_culprit = pd.DataFrame(columns=["age"])
-    X, y = load_eICU(eicu_dir, "Admission", X_culprit, outcome="in_hospital_death_30d_icu")
+    X, y = load_eICU(eicu_dir, "Admission", X_culprit)
     assert dict(zip(X.index, y))[4] == 0  # died on day 40 -> survivor at 30 d
-    with pytest.raises(ValueError):
-        load_eICU(eicu_dir, "Admission", X_culprit, outcome="30_day_mortality")
     with pytest.raises(ValueError):
         load_eICU(eicu_dir, "24hs", X_culprit)
 
@@ -103,7 +97,7 @@ def test_load_eicu_troponin_i_proxy(tmp_path):
     X = pd.DataFrame({"patientunitstayid": [1, 2, 3, 4], "tnt": [500.0, np.nan, np.nan, np.nan],
                       "eicu_troponin_I": [1.0, 2.0, np.nan, 50.0]}).set_index("patientunitstayid")
     X.to_csv(root / "X_Full_CICU.csv")
-    pd.DataFrame({"patientunitstayid": [1, 2, 3, 4], "in_hospital_death": [0, 1, 0, 1],
+    pd.DataFrame({"patientunitstayid": [1, 2, 3, 4], EICU_OUTCOME: [0, 1, 0, 1],
                   "death_within_24h": [0, 0, 0, 0]}).to_csv(root / "outcomes_CICU.csv", index=False)
     culprit = pd.DataFrame({"tnt": np.arange(1, 1001, dtype=float), "age": 1.0})
     X_eicu, _ = load_eICU(tmp_path, "Full", culprit)

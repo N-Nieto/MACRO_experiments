@@ -6,7 +6,6 @@ from lib.bootstrap import (
     _bootstrap_weights,
     _RepetitionAUC,
     bootstrap_auc,
-    bootstrap_auc_difference,
     read_fold_predictions,
     single_test_set,
 )
@@ -53,15 +52,6 @@ def test_cv_auc_is_mean_of_pooled_repetitions(tmp_path):
     assert result["AUC"] == pytest.approx(expected)
     assert result["CI_low"] < result["AUC"] < result["CI_high"]
     assert result["n_patients"] == 200
-
-
-def test_paired_difference_detects_a_better_model(tmp_path):
-    good = read_fold_predictions(*make_cv_predictions(tmp_path, signal=2.0, name="good"), n_splits=5)
-    weak = read_fold_predictions(*make_cv_predictions(tmp_path, signal=0.3, name="weak"), n_splits=5)
-    result = bootstrap_auc_difference(good, weak, n_boot=300)
-    assert result["difference"] > 0 and result["CI_low"] > 0 and result["p_value"] < 0.05
-    same = bootstrap_auc_difference(good, good, n_boot=50)
-    assert same["difference"] == 0
 
 
 def test_single_test_set():
